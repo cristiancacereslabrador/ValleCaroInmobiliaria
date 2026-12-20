@@ -134,12 +134,15 @@ function AdminDashboard() {
                       <div className="admin-row-actions">
                         <button
                           type="button"
-                          className="btn"
+                          className="btn btn-story-action"
                           disabled={busy}
                           onClick={() => setStoryProperty(property)}
                           title="Crear imagen 9:16 lista para Estado de WhatsApp o Story de Instagram"
                         >
-                          Estado / Story
+                          <span className="btn-story-label">
+                            <span>Estado</span>
+                            <span>Story</span>
+                          </span>
                         </button>
                         {property.listingStatus !== ListingStatus.PUBLISHED && (
                           <button
