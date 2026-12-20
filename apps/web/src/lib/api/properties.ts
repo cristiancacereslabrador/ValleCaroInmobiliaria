@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import { getApiBaseUrl } from '../config';
 import type {
   CreatePropertyInput,
   ListingStatus,
@@ -79,4 +80,61 @@ export function deleteProperty(id: string): Promise<void> {
 // GET /api/v1/properties/:id/price-history
 export function getPropertyPriceHistory(id: string): Promise<PropertyPriceHistoryEntry[]> {
   return apiFetch<PropertyPriceHistoryEntry[]>(`/properties/${id}/price-history`);
+}
+
+// POST /api/v1/properties/:id/view
+export function recordPropertyView(id: string): Promise<void> {
+  return apiFetch<void>(`/properties/${id}/view`, { method: 'POST' });
+}
+
+export type StoryCardFormat = 'story' | 'post';
+export type StoryCardTheme = 'dark' | 'light';
+export type StoryCardBadge =
+  | ''
+  | 'nuevo'
+  | 'precio'
+  | 'exclusiva'
+  | 'financiamiento'
+  | 'oportunidad'
+  | 'vendida';
+
+export interface StoryCardQueryOptions {
+  format?: StoryCardFormat;
+  theme?: StoryCardTheme;
+  mediaIds?: string[];
+  badge?: StoryCardBadge;
+  hidePrice?: boolean;
+  cta?: string;
+  includeQr?: boolean;
+  download?: boolean;
+}
+
+// GET /api/v1/admin/properties/:id/story-card
+export function getAdminPropertyStoryCardUrl(
+  id: string,
+  options: StoryCardQueryOptions = {},
+): string {
+  const params = new URLSearchParams({
+    format: options.format ?? 'story',
+    theme: options.theme ?? 'dark',
+  });
+  if (options.mediaIds && options.mediaIds.length > 0) {
+    params.set('mediaIds', options.mediaIds.slice(0, 4).join(','));
+  }
+  if (options.badge) {
+    params.set('badge', options.badge);
+  }
+  if (options.hidePrice) {
+    params.set('hidePrice', '1');
+  }
+  if (options.cta?.trim()) {
+    params.set('cta', options.cta.trim());
+  }
+  if (options.includeQr) {
+    params.set('qr', '1');
+  }
+  if (options.download) {
+    params.set('download', '1');
+  }
+  return `${getApiBaseUrl()}/admin/properties/${encodeURIComponent(id)}/story-card?${params.toString()}`;
 }

@@ -1,10 +1,12 @@
 import * as path from 'node:path';
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { RateLimitGuard } from './common/rate-limit.guard';
 import { DatabaseModule } from './database/database.module';
 import { PropertiesModule } from './properties/properties.module';
 import { PropertyMediaModule } from './property-media/property-media.module';
@@ -64,6 +66,12 @@ import { PropertyLeadsModule } from './property-leads/property-leads.module';
     SavedSearchAlertsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: RateLimitGuard,
+    },
+  ],
 })
 export class AppModule {}

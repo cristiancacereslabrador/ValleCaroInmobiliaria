@@ -11,6 +11,7 @@ import {
   propertyTypeLabel,
 } from '../lib/format';
 import { imageSrcSet, resolveImageUrl, type ImageWidth } from '../lib/config';
+import { buildPropertyPath } from '../lib/propertyUrl';
 import { SaveToListButton } from './SaveToListButton';
 import { PhotoCarousel } from './PhotoCarousel';
 
@@ -24,6 +25,7 @@ export function PropertyCard({
   commuteDurationMinutes?: number;
 }) {
   const location = formatPropertyLocation(property);
+  const propertyHref = buildPropertyPath(property);
   const heading = property.title?.trim() ? property.title : propertyTypeLabel(property.type);
   const facts = [
     property.surfaceM2 ? formatSurface(property.surfaceM2) : null,
@@ -69,12 +71,12 @@ export function PropertyCard({
               variant="card"
               images={images}
               sizes="(max-width: 700px) 100vw, 400px"
-              href={`/properties/${property.id}`}
+              href={propertyHref}
               intervalMs={5500}
               delayMs={400 + (property.id.charCodeAt(0) * 17 + property.id.length * 41) % 2400}
             />
           ) : (
-            <Link href={`/properties/${property.id}`} className="property-card-photo-placeholder">
+            <Link href={propertyHref} className="property-card-photo-placeholder">
               Sin foto
             </Link>
           )}
@@ -89,7 +91,7 @@ export function PropertyCard({
           </div>
         </div>
         <div className="property-card-content">
-          <Link href={`/properties/${property.id}`} className="property-card-body">
+          <Link href={propertyHref} className="property-card-body">
             <p className="property-card-price">{formatListingPrice(property.price, property.operationType)}</p>
             {pricePerM2 && <p className="property-card-unit">{pricePerM2}</p>}
             <p className="property-card-title">{heading}</p>

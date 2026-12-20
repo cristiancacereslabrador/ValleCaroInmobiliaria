@@ -110,7 +110,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
   const businessName = settings?.businessName?.trim() || FALLBACK_PORTAL_NAME;
   const showAdminHeader = isAdminPath(pathname) && pathname !== '/admin/login';
   const whatsapp = settings?.whatsapp?.trim() || '';
-  const isPropertyDetail = /^\/properties\/[^/]+$/.test(pathname);
+  const isPropertyDetail = /^\/(properties|propiedad)\/[^/]+$/.test(pathname);
   const showWhatsAppFab = Boolean(whatsapp) && !showAdminHeader && !isPropertyDetail;
   const isHome = pathname === '/';
   const fabMessage =

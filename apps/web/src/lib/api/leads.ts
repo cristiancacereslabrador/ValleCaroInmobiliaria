@@ -10,6 +10,7 @@ export interface CreateLeadInput {
   origin?: LeadOrigin;
   intent?: LeadIntent;
   visitAt?: string;
+  website?: string;
 }
 
 export interface CreateLeadResult {

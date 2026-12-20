@@ -26,16 +26,23 @@ interface CatalogClientProps {
   initialProperties: Property[];
   initialSettings: BrokerSettings | null;
   initialQuery?: string;
+  initialFilters?: PropertyFilters;
+  initialSortBy?: 'newest' | 'price_asc' | 'price_desc';
 }
 
 export function CatalogClient({
   initialProperties,
   initialSettings,
   initialQuery = '',
+  initialFilters,
+  initialSortBy = 'newest',
 }: CatalogClientProps) {
-  const [filters, setFilters] = useState<PropertyFilters>(() =>
-    initialQuery.trim() ? { urbanization: initialQuery.trim() } : {},
-  );
+  const [filters, setFilters] = useState<PropertyFilters>(() => {
+    if (initialFilters && Object.keys(initialFilters).length > 0) {
+      return initialFilters;
+    }
+    return initialQuery.trim() ? { urbanization: initialQuery.trim() } : {};
+  });
   const [properties, setProperties] = useState<Property[]>(initialProperties);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +52,8 @@ export function CatalogClient({
   const [commuteSearch, setCommuteSearch] = useState<CommuteSearchValue | null>(null);
   const [commuteError, setCommuteError] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<MobileCatalogView>('list');
-  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
+  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc'>(initialSortBy);
+  const [searchCopied, setSearchCopied] = useState(false);
   const skippedInitialFetchRef = useRef(false);
 
   useEffect(() => {
@@ -127,8 +135,43 @@ export function CatalogClient({
     };
   }, [filters, commuteSearch, reloadKey, sortBy, initialProperties.length]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams();
+    if (filters.operationType) params.set('operacion', filters.operationType);
+    if (filters.type) params.set('tipo', filters.type);
+    if (filters.minPrice !== undefined) params.set('min', String(filters.minPrice));
+    if (filters.maxPrice !== undefined) params.set('max', String(filters.maxPrice));
+    if (filters.minBedrooms !== undefined) params.set('hab', String(filters.minBedrooms));
+    if (filters.urbanization?.trim()) params.set('zona', filters.urbanization.trim());
+    if (sortBy !== 'newest') params.set('orden', sortBy);
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', nextUrl);
+  }, [filters, sortBy]);
+
   function handleAreaChange(area: AreaVertex[] | undefined) {
     setFilters((prev) => ({ ...prev, area }));
+  }
+
+  const hasActiveFilters = Boolean(
+    filters.operationType ||
+      filters.type ||
+      filters.minPrice !== undefined ||
+      filters.maxPrice !== undefined ||
+      filters.minBedrooms !== undefined ||
+      filters.urbanization?.trim() ||
+      sortBy !== 'newest',
+  );
+
+  async function handleCopySearchLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setSearchCopied(true);
+      window.setTimeout(() => setSearchCopied(false), 2000);
+    } catch {
+      // Ignorado si el navegador bloquea el portapapeles.
+    }
   }
 
   const mapCenter =
@@ -180,6 +223,15 @@ export function CatalogClient({
             <h2>{resultLabel}</h2>
           </div>
           <div className="catalog-toolbar-actions">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleCopySearchLink}
+              >
+                {searchCopied ? 'Enlace copiado' : 'Compartir búsqueda'}
+              </button>
+            )}
             <label className="sort-field">
               <span>Ordenar</span>
               <select

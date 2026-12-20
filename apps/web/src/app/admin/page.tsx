@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AdminGuard } from '../../components/AdminGuard';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { StoryCardModal } from '../../components/StoryCardModal';
 import { deleteProperty, listAdminProperties, updatePropertyStatus } from '../../lib/api/properties';
 import { ListingStatus, type Property } from '../../lib/api/types';
 import { ApiError } from '../../lib/api/client';
@@ -13,6 +14,7 @@ import {
   operationTypeLabel,
   propertyTypeLabel,
 } from '../../lib/format';
+import { buildPropertyPath } from '../../lib/propertyUrl';
 
 export default function AdminDashboardPage() {
   return (
@@ -28,6 +30,7 @@ function AdminDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<Property | null>(null);
+  const [storyProperty, setStoryProperty] = useState<Property | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -103,6 +106,7 @@ function AdminDashboard() {
                 <th>Operación</th>
                 <th>Precio</th>
                 <th>Estado</th>
+                <th>Interés</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -110,21 +114,37 @@ function AdminDashboard() {
               {properties.map((property) => {
                 const title = property.title?.trim() || propertyTypeLabel(property.type);
                 const busy = pendingId === property.id;
+                const views = property.viewCount ?? 0;
+                const waClicks = property.whatsappClickCount ?? 0;
                 return (
                   <tr key={property.id}>
                     <td className="admin-cell-title">
-                      <Link href={`/properties/${property.id}`}>{title}</Link>
+                      <Link href={buildPropertyPath(property)}>{title}</Link>
                     </td>
                     <td data-label="Tipo">{propertyTypeLabel(property.type)}</td>
                     <td data-label="Operación">{operationTypeLabel(property.operationType)}</td>
                     <td data-label="Precio">{formatPrice(property.price)}</td>
                     <td data-label="Estado">{listingStatusLabel(property.listingStatus)}</td>
+                    <td data-label="Interés" className="admin-cell-metrics">
+                      <span title="Visitas a la ficha">{views} vistas</span>
+                      {' · '}
+                      <span title="Clics a WhatsApp">{waClicks} WA</span>
+                    </td>
                     <td className="admin-cell-actions">
                       <div className="admin-row-actions">
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={busy}
+                          onClick={() => setStoryProperty(property)}
+                          title="Crear imagen 9:16 lista para Estado de WhatsApp o Story de Instagram"
+                        >
+                          Estado / Story
+                        </button>
                         {property.listingStatus !== ListingStatus.PUBLISHED && (
                           <button
                             type="button"
-                            className="btn"
+                            className="btn btn-secondary"
                             disabled={busy}
                             onClick={() => handleStatus(property.id, ListingStatus.PUBLISHED)}
                           >
@@ -167,6 +187,8 @@ function AdminDashboard() {
           </table>
         </div>
       )}
+
+      <StoryCardModal property={storyProperty} onClose={() => setStoryProperty(null)} />
 
       <ConfirmDialog
         open={toDelete !== null}

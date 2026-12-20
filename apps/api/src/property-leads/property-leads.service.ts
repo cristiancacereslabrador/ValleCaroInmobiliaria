@@ -29,6 +29,21 @@ export class PropertyLeadsService {
   ) {}
 
   async create(dto: CreateLeadDto, routePropertyId?: string): Promise<PropertyLead> {
+    if (dto.website && dto.website.trim().length > 0) {
+      // Bot detectado por honeypot: no se guarda ni envia correo.
+      return this.leads.create({
+        propertyId: routePropertyId ?? dto.propertyId ?? null,
+        name: dto.name.trim(),
+        email: null,
+        phone: null,
+        message: '',
+        origin: dto.origin ?? LeadOrigin.WEB,
+        status: LeadStatus.NEW,
+        intent: null,
+        visitAt: null,
+      });
+    }
+
     const origin = dto.origin ?? LeadOrigin.WEB;
     const propertyId = routePropertyId ?? dto.propertyId ?? null;
     const property = propertyId ? await this.requirePublishedProperty(propertyId) : null;
@@ -63,6 +78,12 @@ export class PropertyLeadsService {
         visitAt: dto.visitAt ? new Date(dto.visitAt) : null,
       }),
     );
+
+    if (origin === LeadOrigin.WHATSAPP && property?.id) {
+      void this.properties
+        .increment({ id: property.id }, 'whatsappClickCount', 1)
+        .catch(() => undefined);
+    }
 
     void this.notifyAdvisor(saved, property);
     return saved;

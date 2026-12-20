@@ -17,6 +17,7 @@ export function LeadForm({ propertyId }: { propertyId?: string }) {
   const [phone, setPhone] = useState('');
   const [visitAt, setVisitAt] = useState('');
   const [message, setMessage] = useState('');
+  const [website, setWebsite] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -50,6 +51,7 @@ export function LeadForm({ propertyId }: { propertyId?: string }) {
         origin: 'web' as const,
         intent: visitIso ? ('visit' as const) : undefined,
         visitAt: visitIso,
+        website: website || undefined,
       };
       if (propertyId) {
         await createLead(propertyId, payload);
@@ -77,6 +79,17 @@ export function LeadForm({ propertyId }: { propertyId?: string }) {
       )}
 
       <div className="form-grid">
+        <div className="honeypot-field" aria-hidden="true">
+          <label htmlFor="lead-website">Sitio web</label>
+          <input
+            id="lead-website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(event) => setWebsite(event.target.value)}
+          />
+        </div>
         <div className="field">
           <label htmlFor="lead-name">Nombre *</label>
           <input

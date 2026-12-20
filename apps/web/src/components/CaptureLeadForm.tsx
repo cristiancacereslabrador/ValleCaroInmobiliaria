@@ -11,6 +11,7 @@ export function CaptureLeadForm() {
   const [phone, setPhone] = useState('');
   const [intent, setIntent] = useState<LeadIntent>('sell');
   const [message, setMessage] = useState('');
+  const [website, setWebsite] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -42,6 +43,7 @@ export function CaptureLeadForm() {
         message: message.trim(),
         origin: 'sell_form',
         intent,
+        website: website || undefined,
       });
       setSuccess(true);
       setName('');
@@ -66,6 +68,17 @@ export function CaptureLeadForm() {
       )}
 
       <div className="form-grid">
+        <div className="honeypot-field" aria-hidden="true">
+          <label htmlFor="capture-website">Sitio web</label>
+          <input
+            id="capture-website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(event) => setWebsite(event.target.value)}
+          />
+        </div>
         <div className="field">
           <label htmlFor="capture-name">Nombre *</label>
           <input

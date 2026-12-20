@@ -141,6 +141,12 @@ export class Property {
   @Column({ name: 'postal_code', type: 'varchar', length: 20, nullable: true })
   postalCode: string | null;
 
+  @Column({ name: 'view_count', type: 'int', default: 0 })
+  viewCount: number;
+
+  @Column({ name: 'whatsapp_click_count', type: 'int', default: 0 })
+  whatsappClickCount: number;
+
   @OneToMany(() => PropertyMedia, (media) => media.property)
   media: PropertyMedia[];
 

@@ -37,4 +37,10 @@ export class CreateLeadDto {
   @IsOptional()
   @IsDateString()
   visitAt?: string;
+
+  /** Campo honeypot invisible para frenar bots sin friccion humana. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  website?: string;
 }

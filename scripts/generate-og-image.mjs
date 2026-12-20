@@ -1,6 +1,8 @@
-// Genera la imagen social Open Graph / WhatsApp (1200x630 JPEG < 220 KB)
-// combinando el fondo arquitectonico andino (public/brand/hero.png) con el
-// emblema vectorial LVG de brand-logo.mjs y tipografia editorial.
+// Genera las imagenes sociales Open Graph / WhatsApp:
+// 1) public/brand/og-image.jpg (1200x630 JPEG, composicion bold y centrada
+//    legible tanto en tarjeta grande de PC como recortada al centro en movil).
+// 2) public/brand/og-image-square.jpg (600x600 JPEG, pensada especificamente
+//    para recuadros cuadrados pequenos en celular).
 // Uso: node scripts/generate-og-image.mjs
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,105 +14,153 @@ const sharp = createRequire(join(root, 'apps/api/package.json'))('sharp');
 
 const web = join(root, 'apps/web');
 const heroPath = join(web, 'public/brand/hero.png');
-const outPath = join(web, 'public/brand/og-image.jpg');
 
-const WIDTH = 1200;
-const HEIGHT = 630;
+// ---------------------------------------------------------------------------
+// 1. Wide 1200x630 (center-safe: el emblema y la marca viven en el cuadro
+//    central de 630x630 para que nunca se corten ni se vean diminutos).
+// ---------------------------------------------------------------------------
+const W = 1200;
+const H = 630;
+const wideOut = join(web, 'public/brand/og-image.jpg');
 
-// 1. Fondo arquitectonico: escala a 1200x900 y recorta desde top=55 para
-// conservar completo el techo de la quinta, el cielo dorado andino y la piscina.
-const background = await sharp(heroPath)
-  .resize(WIDTH, 900, {
-    fit: 'cover',
-    kernel: sharp.kernel.lanczos3,
-  })
-  .extract({ left: 0, top: 55, width: WIDTH, height: HEIGHT })
-  .modulate({ brightness: 1.05, saturation: 1.12 })
+const wideBg = await sharp(heroPath)
+  .resize(W, 900, { fit: 'cover', kernel: sharp.kernel.lanczos3 })
+  .extract({ left: 0, top: 55, width: W, height: H })
+  .modulate({ brightness: 1.04, saturation: 1.14 })
   .sharpen({ sigma: 0.85 })
   .toBuffer();
 
-// 2. Emblema LVG rasterizado en alta densidad (104x104) con aro dorado fino.
-const badgeSize = 104;
-const logoPng = await sharp(Buffer.from(logoSvg({ size: 512, variant: 'any' })), {
-  density: 288,
+const wideBadge = 186;
+const wideLogoPng = await sharp(Buffer.from(logoSvg({ size: 512, variant: 'any' })), {
+  density: 320,
 })
-  .resize(badgeSize, badgeSize)
+  .resize(wideBadge, wideBadge)
   .png()
   .toBuffer();
 
-// 3. Capa editorial SVG: degradado oscuro izquierda->derecha, marco dorado y texto.
-const overlaySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
+const wideOverlaySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <defs>
-    <linearGradient id="scrim-h" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#0D0C0A" stop-opacity="0.94"/>
-      <stop offset="44%" stop-color="#12110E" stop-opacity="0.82"/>
-      <stop offset="68%" stop-color="#12110E" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#12110E" stop-opacity="0.04"/>
+    <linearGradient id="scrim-bottom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0D0C0A" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#0D0C0A" stop-opacity="0.34"/>
+      <stop offset="72%" stop-color="#0D0C0A" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#0A0908" stop-opacity="0.93"/>
     </linearGradient>
-    <linearGradient id="scrim-v" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0D0C0A" stop-opacity="0.18"/>
-      <stop offset="70%" stop-color="#0D0C0A" stop-opacity="0.02"/>
-      <stop offset="100%" stop-color="#0D0C0A" stop-opacity="0.46"/>
-    </linearGradient>
-    <linearGradient id="gold-rule" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#E5D1A6"/>
-      <stop offset="100%" stop-color="${GOLD}" stop-opacity="0.25"/>
+    <radialGradient id="scrim-center" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#0D0C0A" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#0D0C0A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold-line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="${GOLD}" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#EBDCBA" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="${GOLD}" stop-opacity="0"/>
     </linearGradient>
   </defs>
 
-  <!-- Scrim editorial -->
-  <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#scrim-h)"/>
-  <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#scrim-v)"/>
+  <rect width="${W}" height="${H}" fill="url(#scrim-bottom)"/>
+  <rect width="${W}" height="${H}" fill="url(#scrim-center)"/>
 
-  <!-- Marco fino arquitectonico -->
-  <rect x="26" y="26" width="${WIDTH - 52}" height="${HEIGHT - 52}" rx="14"
-        fill="none" stroke="${GOLD}" stroke-opacity="0.42" stroke-width="1.5"/>
+  <!-- Marco dorado arquitectonico -->
+  <rect x="24" y="24" width="${W - 48}" height="${H - 48}" rx="14"
+        fill="none" stroke="${GOLD}" stroke-opacity="0.52" stroke-width="2"/>
 
-  <!-- Borde dorado alrededor del emblema LVG -->
-  <rect x="70" y="66" width="${badgeSize + 4}" height="${badgeSize + 4}" rx="25"
-        fill="${INK}" stroke="${GOLD}" stroke-opacity="0.78" stroke-width="2"/>
+  <!-- Aro dorado del emblema centrado -->
+  <rect x="${(W - wideBadge) / 2 - 4}" y="94" width="${wideBadge + 8}" height="${wideBadge + 8}" rx="44"
+        fill="${INK}" stroke="#E5D1A6" stroke-opacity="0.9" stroke-width="3"/>
 
-  <!-- Etiqueta junto al emblema -->
-  <text x="196" y="108" fill="#E5D1A6" font-family="Segoe UI, Arial, sans-serif"
-        font-size="16" font-weight="600" letter-spacing="4.2">SAN CRIST&#211;BAL &#183; T&#193;CHIRA</text>
-  <text x="196" y="138" fill="#F3EBD8" fill-opacity="0.90" font-family="Segoe UI, Arial, sans-serif"
-        font-size="18" font-weight="400" letter-spacing="1.0">Asesor&#237;a Inmobiliaria en los Andes</text>
+  <!-- Marca grande y super legible incluso en pantallas pequenas -->
+  <text x="${W / 2}" y="388" text-anchor="middle" fill="#FCF7EE"
+        font-family="Georgia, Times New Roman, serif"
+        font-size="82" font-weight="700" letter-spacing="-0.6">Liseth Valladares</text>
 
-  <!-- Titulo principal -->
-  <text x="72" y="254" fill="#F9F3E7" font-family="Georgia, Times New Roman, serif"
-        font-size="62" font-weight="700" letter-spacing="-0.6">Liseth Valladares</text>
-  <text x="72" y="308" fill="#E5D1A6" font-family="Georgia, Times New Roman, serif"
-        font-size="36" font-style="italic" font-weight="400">Bienes Ra&#237;ces</text>
+  <rect x="${W / 2 - 190}" y="416" width="380" height="3" rx="1.5" fill="url(#gold-line)"/>
 
-  <!-- Linea divisoria dorada -->
-  <rect x="72" y="338" width="112" height="3" rx="1.5" fill="url(#gold-rule)"/>
+  <text x="${W / 2}" y="476" text-anchor="middle" fill="#E8D5AB"
+        font-family="Segoe UI, Arial, sans-serif"
+        font-size="30" font-weight="700" letter-spacing="6.5">BIENES RA&#205;CES</text>
 
-  <!-- Descripcion clara y legible en previews pequenos -->
-  <text x="72" y="392" fill="#F7EFE0" fill-opacity="0.95" font-family="Segoe UI, Arial, sans-serif"
-        font-size="23" font-weight="400">Quintas, apartamentos, casas y locales</text>
-  <text x="72" y="426" fill="#F7EFE0" fill-opacity="0.84" font-family="Segoe UI, Arial, sans-serif"
-        font-size="21" font-weight="400">Fotos reales, datos completos y atenci&#243;n directa.</text>
-
-  <!-- Pie con dominio y diferenciadores -->
-  <rect x="72" y="492" width="328" height="48" rx="24"
-        fill="#121212" fill-opacity="0.86" stroke="${GOLD}" stroke-opacity="0.76" stroke-width="1.5"/>
-  <text x="236" y="523" text-anchor="middle" fill="#F9F3E7" font-family="Segoe UI, Arial, sans-serif"
-        font-size="19" font-weight="600" letter-spacing="0.6">www.lisethvalladares.com</text>
-
-  <text x="424" y="522" fill="#F3EBD8" fill-opacity="0.92" font-family="Segoe UI, Arial, sans-serif"
-        font-size="15" font-weight="600" letter-spacing="1.8">VENTA &#183; ALQUILER &#183; AVAL&#218;OS</text>
+  <text x="${W / 2}" y="534" text-anchor="middle" fill="#F3EBD8" fill-opacity="0.92"
+        font-family="Segoe UI, Arial, sans-serif"
+        font-size="24" font-weight="500" letter-spacing="3.5">SAN CRIST&#211;BAL &#183; T&#193;CHIRA</text>
 </svg>`;
 
-const info = await sharp(background)
+const wideInfo = await sharp(wideBg)
   .composite([
-    { input: Buffer.from(overlaySvg), top: 0, left: 0 },
-    { input: logoPng, top: 68, left: 72 },
+    { input: Buffer.from(wideOverlaySvg), top: 0, left: 0 },
+    { input: wideLogoPng, top: 98, left: Math.round((W - wideBadge) / 2) },
   ])
-  .jpeg({
-    quality: 84,
-    progressive: true,
-    mozjpeg: true,
-  })
-  .toFile(outPath);
+  .jpeg({ quality: 84, progressive: true, mozjpeg: true })
+  .toFile(wideOut);
 
-console.log(`ok ${outPath} (${info.width}x${info.height}, ${Math.round(info.size / 1024)} KB)`);
+console.log(`ok ${wideOut} (${wideInfo.width}x${wideInfo.height}, ${Math.round(wideInfo.size / 1024)} KB)`);
+
+// ---------------------------------------------------------------------------
+// 2. Square 600x600 (disenada para recuadros cuadrados pequenos en celular).
+// ---------------------------------------------------------------------------
+const S = 600;
+const sqOut = join(web, 'public/brand/og-image-square.jpg');
+
+const sqBg = await sharp(heroPath)
+  .resize(S, S, { fit: 'cover', position: 'east', kernel: sharp.kernel.lanczos3 })
+  .modulate({ brightness: 1.04, saturation: 1.14 })
+  .sharpen({ sigma: 0.85 })
+  .toBuffer();
+
+const sqBadge = 216;
+const sqLogoPng = await sharp(Buffer.from(logoSvg({ size: 512, variant: 'any' })), {
+  density: 320,
+})
+  .resize(sqBadge, sqBadge)
+  .png()
+  .toBuffer();
+
+const sqOverlaySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">
+  <defs>
+    <linearGradient id="sq-scrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0D0C0A" stop-opacity="0.28"/>
+      <stop offset="45%" stop-color="#0D0C0A" stop-opacity="0.44"/>
+      <stop offset="76%" stop-color="#0D0C0A" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#0A0908" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="sq-gold-line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="${GOLD}" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#EBDCBA" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="${GOLD}" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="${S}" height="${S}" fill="url(#sq-scrim)"/>
+
+  <!-- Marco fino dorado -->
+  <rect x="18" y="18" width="${S - 36}" height="${S - 36}" rx="16"
+        fill="none" stroke="${GOLD}" stroke-opacity="0.56" stroke-width="2.5"/>
+
+  <!-- Aro dorado del emblema extra grande -->
+  <rect x="${(S - sqBadge) / 2 - 4}" y="76" width="${sqBadge + 8}" height="${sqBadge + 8}" rx="50"
+        fill="${INK}" stroke="#E5D1A6" stroke-opacity="0.92" stroke-width="3.5"/>
+
+  <!-- Nombre y categoria en gran formato -->
+  <text x="${S / 2}" y="398" text-anchor="middle" fill="#FCF7EE"
+        font-family="Georgia, Times New Roman, serif"
+        font-size="50" font-weight="700" letter-spacing="-0.4">Liseth Valladares</text>
+
+  <rect x="${S / 2 - 140}" y="424" width="280" height="3" rx="1.5" fill="url(#sq-gold-line)"/>
+
+  <text x="${S / 2}" y="476" text-anchor="middle" fill="#E8D5AB"
+        font-family="Segoe UI, Arial, sans-serif"
+        font-size="25" font-weight="700" letter-spacing="5">BIENES RA&#205;CES</text>
+
+  <text x="${S / 2}" y="522" text-anchor="middle" fill="#F3EBD8" fill-opacity="0.90"
+        font-family="Segoe UI, Arial, sans-serif"
+        font-size="19" font-weight="500" letter-spacing="2.8">T&#193;CHIRA &#183; VENEZUELA</text>
+</svg>`;
+
+const sqInfo = await sharp(sqBg)
+  .composite([
+    { input: Buffer.from(sqOverlaySvg), top: 0, left: 0 },
+    { input: sqLogoPng, top: 80, left: Math.round((S - sqBadge) / 2) },
+  ])
+  .jpeg({ quality: 84, progressive: true, mozjpeg: true })
+  .toFile(sqOut);
+
+console.log(`ok ${sqOut} (${sqInfo.width}x${sqInfo.height}, ${Math.round(sqInfo.size / 1024)} KB)`);

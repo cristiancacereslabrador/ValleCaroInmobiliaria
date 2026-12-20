@@ -62,6 +62,12 @@ services:
       - media_data:/app/apps/api/storage
     expose:
       - "3001"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3001/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   web:
     build:
@@ -76,7 +82,14 @@ services:
       INTERNAL_API_BASE_URL: http://api:3001/api/v1
       SITE_URL: ${WEB_BASE_URL:-${NEXT_PUBLIC_SITE_URL:-https://www.lisethvalladares.com}}
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   caddy:
     image: caddy:2

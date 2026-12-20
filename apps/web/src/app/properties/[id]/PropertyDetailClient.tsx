@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { deleteProperty, getProperty } from '../../../lib/api/properties';
+import { deleteProperty, getProperty, recordPropertyView } from '../../../lib/api/properties';
 import { getMe } from '../../../lib/api/auth';
 import { getBrokerSettings } from '../../../lib/api/brokerSettings';
 import { ListingStatus, MediaType, type BrokerSettings, type Property, type PropertyMedia } from '../../../lib/api/types';
@@ -33,6 +33,8 @@ import { LeadForm } from '../../../components/LeadForm';
 import { WhatsAppCta } from '../../../components/WhatsAppCta';
 import { PhotoCarousel } from '../../../components/PhotoCarousel';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { StoryCardModal } from '../../../components/StoryCardModal';
+import { buildPropertyPath } from '../../../lib/propertyUrl';
 
 /**
  * Orden del carrusel: portada, luego los videos (para que se vean pronto) y
@@ -65,6 +67,7 @@ export function PropertyDetailClient({
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pageUrl, setPageUrl] = useState('');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -115,6 +118,18 @@ export function PropertyDetailClient({
   useEffect(() => {
     setPageUrl(window.location.href);
   }, [id]);
+
+  useEffect(() => {
+    if (!property || property.listingStatus !== ListingStatus.PUBLISHED) return;
+    const storageKey = `vc_viewed_${property.id}`;
+    try {
+      if (window.sessionStorage.getItem(storageKey)) return;
+      window.sessionStorage.setItem(storageKey, '1');
+    } catch {
+      // sessionStorage puede fallar en modos privados estrictos.
+    }
+    void recordPropertyView(property.id).catch(() => undefined);
+  }, [property]);
 
   const galleryItems = orderGallery(media);
   const galleryPhotoCount = galleryItems.length;
@@ -209,12 +224,16 @@ export function PropertyDetailClient({
   const whatsapp = settings?.whatsapp?.trim() || '';
   const galleryPhotos = galleryItems;
   const isPublished = property.listingStatus === ListingStatus.PUBLISHED;
-  const whatsappText = `Hola, me interesa ${heading}${pageUrl ? ` (${pageUrl})` : ''}`;
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${buildPropertyPath(property)}`
+      : pageUrl;
+  const whatsappText = `Hola, me interesa ${heading}${shareUrl ? ` (${shareUrl})` : ''}`;
   const pricePerM2 = formatPricePerM2(property.price, property.surfaceM2);
   const listingPrice = formatListingPrice(property.price, property.operationType);
 
   async function handleShare() {
-    const url = pageUrl || window.location.href;
+    const url = shareUrl || pageUrl || window.location.href;
     try {
       if (navigator.share) {
         await navigator.share({ title: heading, url });
@@ -399,6 +418,9 @@ export function PropertyDetailClient({
           {property.address && <p className="detail-address">{property.address}</p>}
           {isStaff && (
             <div className="detail-admin-bar">
+              <button type="button" className="btn" onClick={() => setStoryOpen(true)}>
+                Estado / Story
+              </button>
               <Link href={`/admin/propiedades/${property.id}/editar`} className="btn btn-secondary">
                 Editar
               </Link>
@@ -506,6 +528,10 @@ export function PropertyDetailClient({
           </WhatsAppCta>
         </div>
       )}
+      <StoryCardModal
+        property={storyOpen ? property : null}
+        onClose={() => setStoryOpen(false)}
+      />
       <ConfirmDialog
         open={confirmDelete}
         title="¿Eliminar esta propiedad?"

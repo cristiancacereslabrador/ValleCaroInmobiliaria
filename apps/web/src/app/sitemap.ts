@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { getServerPublishedProperties } from '../lib/api/server';
 import { getSiteUrl } from '../lib/config';
+import { buildPropertyPath } from '../lib/propertyUrl';
 import { SEO_LANDINGS } from '../lib/seoLandings';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const properties = await getServerPublishedProperties();
   const propertyRoutes: MetadataRoute.Sitemap = properties.map((property) => ({
-    url: `${siteUrl}/properties/${property.id}`,
+    url: `${siteUrl}${buildPropertyPath(property)}`,
     lastModified: property.updatedAt ? new Date(property.updatedAt) : now,
     changeFrequency: 'weekly',
     priority: 0.9,

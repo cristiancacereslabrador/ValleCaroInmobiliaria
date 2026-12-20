@@ -8,6 +8,7 @@ import {
 } from './api/types';
 import { FALLBACK_PORTAL_NAME, FALLBACK_PORTAL_SLOGAN } from './branding';
 import { getSiteUrl, resolvePublicMediaUrl } from './config';
+import { buildPropertyPath } from './propertyUrl';
 import {
   formatListingPrice,
   formatPropertyLocation,
@@ -19,11 +20,14 @@ import {
 } from './format';
 
 export const DEFAULT_OG_IMAGE_PATH = '/brand/og-image.jpg';
+export const DEFAULT_OG_IMAGE_SQUARE_PATH = '/brand/og-image-square.jpg';
+export const DEFAULT_OG_IMAGE_VERSION = '2';
 export const DEFAULT_OG_IMAGE_WIDTH = 1200;
 export const DEFAULT_OG_IMAGE_HEIGHT = 630;
+export const DEFAULT_OG_IMAGE_SQUARE_SIZE = 600;
 
 const DEFAULT_SEO_DESCRIPTION =
-  'Quintas, apartamentos, casas y locales en venta y alquiler en San Cristóbal, Táchira y Venezuela. Fotos reales, mapa y atención directa por WhatsApp.';
+  'Compra, venta y alquiler de quintas, apartamentos, casas y locales en San Cristóbal, Táchira.';
 
 const DEFAULT_SEO_KEYWORDS = [
   'comprar propiedades en Venezuela',
@@ -65,14 +69,18 @@ export function resolveAdvisorShortName(settings: BrokerSettings | null): string
 
 export function resolveSiteName(settings: BrokerSettings | null): string {
   const configured = settings?.businessName?.trim();
-  if (configured && configured.toLowerCase() !== FALLBACK_PORTAL_NAME.toLowerCase()) {
+  const isGenericDefault =
+    !configured ||
+    /^portal de captaciones$/i.test(configured) ||
+    configured.toLowerCase() === FALLBACK_PORTAL_NAME.toLowerCase();
+  if (!isGenericDefault && configured) {
     return configured;
   }
   const advisorShort = resolveAdvisorShortName(settings);
   if (advisorShort) {
     return `${advisorShort} · Bienes Raíces`;
   }
-  return configured || FALLBACK_PORTAL_NAME;
+  return FALLBACK_PORTAL_NAME;
 }
 
 export function resolveSiteDescription(settings: BrokerSettings | null): string {
@@ -84,17 +92,11 @@ export function resolveSiteDescription(settings: BrokerSettings | null): string 
   ) {
     return DEFAULT_SEO_DESCRIPTION;
   }
-  if (slogan.length >= 90) {
-    return trimText(slogan, 160);
-  }
-  return trimText(
-    `${slogan}. Fotos reales, datos completos y asesoría inmobiliaria directa por WhatsApp.`,
-    160,
-  );
+  return trimText(slogan, 140);
 }
 
 export function getDefaultOgImage(siteName: string) {
-  const url = `${getSiteUrl()}${DEFAULT_OG_IMAGE_PATH}`;
+  const url = `${getSiteUrl()}${DEFAULT_OG_IMAGE_PATH}?v=${DEFAULT_OG_IMAGE_VERSION}`;
   return {
     url,
     secureUrl: url,
@@ -103,6 +105,22 @@ export function getDefaultOgImage(siteName: string) {
     alt: `${siteName} — Inmuebles en San Cristóbal, Táchira`,
     type: 'image/jpeg',
   };
+}
+
+export function getDefaultOgSquareImage(siteName: string) {
+  const url = `${getSiteUrl()}${DEFAULT_OG_IMAGE_SQUARE_PATH}?v=${DEFAULT_OG_IMAGE_VERSION}`;
+  return {
+    url,
+    secureUrl: url,
+    width: DEFAULT_OG_IMAGE_SQUARE_SIZE,
+    height: DEFAULT_OG_IMAGE_SQUARE_SIZE,
+    alt: `${siteName} — Inmuebles en San Cristóbal, Táchira`,
+    type: 'image/jpeg',
+  };
+}
+
+export function getDefaultOgImages(siteName: string) {
+  return [getDefaultOgImage(siteName), getDefaultOgSquareImage(siteName)];
 }
 
 function isWhatsAppFriendlyImageUrl(url: string): boolean {
@@ -120,8 +138,8 @@ export function buildRootMetadata(settings: BrokerSettings | null): Metadata {
   const siteUrl = getSiteUrl();
   const siteName = resolveSiteName(settings);
   const advisorBrand = resolveAdvisorShortName(settings) ?? siteName;
-  const homeTitle = `Compra y Venta de Propiedades en San Cristóbal, Táchira, Venezuela | ${advisorBrand}`;
-  const socialTitle = `${advisorBrand} · Bienes Raíces en San Cristóbal, Táchira`;
+  const homeTitle = `${advisorBrand} | Propiedades en Venta y Alquiler en San Cristóbal, Táchira`;
+  const socialTitle = `${advisorBrand} | Bienes Raíces en San Cristóbal, Táchira`;
   const description = resolveSiteDescription(settings);
   const ogImage = getDefaultOgImage(siteName);
   const isProd = process.env.NODE_ENV === 'production';
@@ -169,7 +187,7 @@ export function buildRootMetadata(settings: BrokerSettings | null): Metadata {
       siteName,
       title: socialTitle,
       description,
-      images: [ogImage],
+      images: getDefaultOgImages(siteName),
     },
     twitter: {
       card: 'summary_large_image',
@@ -224,7 +242,6 @@ export function buildPageMetadata({
 }: PageMetadataInput): Metadata {
   const siteName = resolveSiteName(settings);
   const canonical = resolveCanonicalUrl(path);
-  const defaultImage = getDefaultOgImage(siteName);
   const customImage =
     imageUrl && isWhatsAppFriendlyImageUrl(imageUrl)
       ? (() => {
@@ -238,7 +255,7 @@ export function buildPageMetadata({
         })()
       : null;
 
-  const images = customImage ? [customImage, defaultImage] : [defaultImage];
+  const images = customImage ? [customImage, ...getDefaultOgImages(siteName)] : getDefaultOgImages(siteName);
   const fullSocialTitle = `${title} | ${siteName}`;
   const cleanDescription = trimText(description, 160);
 
@@ -310,12 +327,13 @@ export function buildPropertyMetadata(
   }
 
   const summaryPrefix = highlights.join(' · ');
+  const advisorBrand = resolveAdvisorShortName(settings) ?? siteName;
   const descriptionSource = property.description?.trim()
     ? `${summaryPrefix}. ${property.description.trim()}`
-    : `${summaryPrefix}. Fotos reales y atención directa con ${siteName}.`;
+    : `${summaryPrefix}. Agenda tu visita con ${advisorBrand}.`;
   const description = trimText(descriptionSource, 165);
 
-  const path = `/properties/${property.id}`;
+  const path = buildPropertyPath(property);
   const canonical = resolveCanonicalUrl(path);
   const defaultImage = getDefaultOgImage(siteName);
   const rawCover = pickPropertyCoverUrl(property);
@@ -485,7 +503,7 @@ export function buildPropertyJsonLd(
   const siteName = resolveSiteName(settings);
   const typeLabel = propertyTypeLabel(property.type);
   const heading = property.title?.trim() || typeLabel;
-  const pageUrl = `${siteUrl}/properties/${property.id}`;
+  const pageUrl = `${siteUrl}${buildPropertyPath(property)}`;
   const numericPrice = Number(property.price);
 
   const photoUrls = (property.media ?? [])
@@ -633,7 +651,7 @@ export function buildCollectionJsonLd({
   const items = properties.slice(0, 24).map((property, index) => ({
     '@type': 'ListItem',
     position: index + 1,
-    url: `${siteUrl}/properties/${property.id}`,
+    url: `${siteUrl}${buildPropertyPath(property)}`,
     name: property.title?.trim() || propertyTypeLabel(property.type),
   }));
 

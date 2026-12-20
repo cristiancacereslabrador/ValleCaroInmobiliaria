@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PropertyMedia } from './entities/property-media.entity';
 import { PropertyMediaService } from './property-media.service';
@@ -10,7 +10,11 @@ import { PropertiesModule } from '../properties/properties.module';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([PropertyMedia]), PropertiesModule, AuthModule],
+  imports: [
+    TypeOrmModule.forFeature([PropertyMedia]),
+    forwardRef(() => PropertiesModule),
+    AuthModule,
+  ],
   controllers: [UploadSessionsController, PropertyMediaController],
   providers: [PropertyMediaService, MediaStorageService, UploadSessionsService],
   exports: [MediaStorageService],

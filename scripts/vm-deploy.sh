@@ -5,7 +5,7 @@ set -euo pipefail
 
 REPO_URL="https://github.com/cristiancacereslabrador/ValleCaroInmobiliaria.git"
 BRANCH="${DEPLOY_BRANCH:-inmob-2026}"
-APP_DIR="/home/cristiancacereslabrador/inmob"
+APP_DIR="${APP_DIR:-/opt/vallecaro}"
 
 sudo -- mkdir -p "${APP_DIR}"
 

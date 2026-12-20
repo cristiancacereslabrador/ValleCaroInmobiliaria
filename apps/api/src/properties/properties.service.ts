@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -11,6 +11,7 @@ import { ListingStatus } from './entities/listing-status.enum';
 import { GeocodingService } from '../geolocation/geocoding.service';
 import { isPointInPolygon } from '../geolocation/point-in-polygon.util';
 import { pickCoverPhotoUrl } from '../property-media/cover-photo.util';
+import { MediaStorageService } from '../property-media/media-storage.service';
 
 export interface FindPropertiesOptions {
   includeUnpublished?: boolean;
@@ -33,6 +34,9 @@ export class PropertiesService {
     // acoplar aqui ninguna logica de email. Este servicio no importa nada de
     // `saved-search-alerts`, solo emite eventos por nombre.
     private readonly eventEmitter: EventEmitter2,
+    @Optional()
+    @Inject(forwardRef(() => MediaStorageService))
+    private readonly mediaStorage?: MediaStorageService,
   ) {}
 
   /**
@@ -179,7 +183,56 @@ export class PropertiesService {
           )
         : properties;
 
-    return withinArea.map((property) => this.withCoverPhoto(property));
+    const offset = query.offset ?? 0;
+    const paged =
+      query.limit !== undefined
+        ? withinArea.slice(offset, offset + query.limit)
+        : offset > 0
+          ? withinArea.slice(offset)
+          : withinArea;
+
+    return paged.map((property) => this.withCoverPhoto(property));
+  }
+
+  async findByShortId(
+    shortId: string,
+    options: FindPropertiesOptions = {},
+  ): Promise<PropertyWithCover> {
+    const cleaned = shortId.trim().toLowerCase();
+    if (!/^[0-9a-f-]{8,36}$/.test(cleaned)) {
+      throw new NotFoundException(`Property "${shortId}" not found`);
+    }
+
+    if (cleaned.length === 36) {
+      return this.findOne(cleaned, options);
+    }
+
+    const qb = this.propertiesRepository
+      .createQueryBuilder('property')
+      .leftJoinAndSelect('property.media', 'media')
+      .where('LOWER(property.id) LIKE :prefix', { prefix: `${cleaned}%` })
+      .orderBy('property.createdAt', 'ASC')
+      .take(1);
+
+    if (!options.includeUnpublished) {
+      qb.andWhere('property.listingStatus = :publishedStatus', {
+        publishedStatus: ListingStatus.PUBLISHED,
+      });
+    }
+
+    const property = await qb.getOne();
+    if (!property) {
+      throw new NotFoundException(`Property "${shortId}" not found`);
+    }
+    return this.withCoverPhoto(property);
+  }
+
+  async recordView(id: string): Promise<void> {
+    await this.propertiesRepository.increment(
+      { id, listingStatus: ListingStatus.PUBLISHED },
+      'viewCount',
+      1,
+    );
   }
 
   /**
@@ -280,10 +333,23 @@ export class PropertiesService {
    * propiedad inexistente").
    */
   async remove(id: string): Promise<void> {
+    let mediaUrls: string[] = [];
+    if (this.mediaStorage) {
+      const existing = await this.propertiesRepository.findOne({
+        where: { id },
+        relations: ['media'],
+      });
+      mediaUrls = (existing?.media ?? []).map((item) => item.url).filter(Boolean);
+    }
+
     const result = await this.propertiesRepository.delete(id);
 
     if (result.affected === 0) {
       throw new NotFoundException(`Property with id "${id}" not found`);
+    }
+
+    if (this.mediaStorage && mediaUrls.length > 0) {
+      await Promise.allSettled(mediaUrls.map((url) => this.mediaStorage!.deleteFile(url)));
     }
   }
 

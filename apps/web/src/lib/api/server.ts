@@ -29,6 +29,13 @@ export const getServerProperty = cache(async (id: string): Promise<Property | nu
   return serverGetJson<Property>(`/properties/${encodeURIComponent(id)}`);
 });
 
+export const getServerPropertyByShortId = cache(
+  async (shortId: string): Promise<Property | null> => {
+    if (!shortId) return null;
+    return serverGetJson<Property>(`/properties/by-short-id/${encodeURIComponent(shortId)}`);
+  },
+);
+
 export const getServerPublishedProperties = cache(async (): Promise<Property[]> => {
   const data = await serverGetJson<Property[]>('/properties');
   return Array.isArray(data) ? data : [];

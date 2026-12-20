@@ -2647,3 +2647,247 @@ body:has(.pwa-banner) main.page {
 .seo-zone-chip:hover {
   border-color: var(--color-primary);
 }
+
+/* Campo honeypot invisible contra bots en formularios públicos */
+.honeypot-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Métricas de visitas y WhatsApp en el panel del asesor */
+.admin-cell-metrics {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* Modal generador de Estados WhatsApp / Instagram Stories */
+.story-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(12, 11, 9, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.story-modal {
+  width: min(560px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.story-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.story-modal-header h2 {
+  margin: 0.15rem 0 0;
+  font-size: 1.35rem;
+}
+
+.story-format-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.story-format-switch .btn {
+  flex: 1 1 200px;
+}
+
+.story-preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: #141311;
+  border: 1px solid var(--color-border);
+}
+
+.story-preview-img {
+  width: auto;
+  max-width: 100%;
+  max-height: 52vh;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  display: block;
+}
+
+.story-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.story-modal-actions .btn {
+  flex: 1 1 150px;
+}
+
+.story-modal-wide {
+  width: min(980px, 100%);
+}
+
+.story-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 780px) {
+  .story-studio-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.story-studio-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.story-preview-img.is-updating {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.story-studio-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.story-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.story-control-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.story-control-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-accent);
+}
+
+.story-mini-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.story-link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--color-accent);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.story-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.story-chip-row .btn {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.84rem;
+  min-height: 2rem;
+}
+
+.story-photo-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 0.45rem;
+  max-height: 165px;
+  overflow-y: auto;
+  padding: 0.25rem;
+}
+
+.story-photo-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #141311;
+  cursor: pointer;
+}
+
+.story-photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.story-photo-thumb.is-selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.story-photo-order {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #121212;
+  font-weight: 700;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.story-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.story-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}

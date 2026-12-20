@@ -77,6 +77,8 @@ export interface Property {
   hasGarden: boolean | null;
   city: string | null;
   postalCode: string | null;
+  viewCount?: number;
+  whatsappClickCount?: number;
   media: PropertyMedia[];
   coverPhotoUrl: string | null;
   createdAt: string;
