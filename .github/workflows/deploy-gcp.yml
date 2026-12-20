@@ -1,8 +1,6 @@
 name: Deploy GCP
 
 on:
-  push:
-    branches: [inmob-2026, main]
   workflow_dispatch:
 
 permissions:
@@ -10,9 +8,9 @@ permissions:
   id-token: write
 
 env:
-  PROJECT_ID: project-109d2907-7ec6-4594-814
-  PROJECT_NUMBER: "791389290470"
-  VM_NAME: vallecaro
+  PROJECT_ID: vallecaro-prod
+  PROJECT_NUMBER: "606416301601"
+  VM_NAME: vallecaro-vm
 
 jobs:
   deploy:
@@ -22,8 +20,8 @@ jobs:
 
       - uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: projects/791389290470/locations/global/workloadIdentityPools/github-pool/providers/github-provider
-          service_account: github-deploy@project-109d2907-7ec6-4594-814.iam.gserviceaccount.com
+          workload_identity_provider: projects/606416301601/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: github-deploy@vallecaro-prod.iam.gserviceaccount.com
 
       - uses: google-github-actions/setup-gcloud@v2
 
