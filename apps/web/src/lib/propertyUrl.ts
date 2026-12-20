@@ -41,6 +41,16 @@ export function buildPropertyPath(
   return slug ? `/propiedad/${slug}-${shortId}` : `/properties/${property.id}`;
 }
 
+/**
+ * Enlace ultra-corto para Estados de WhatsApp, Stickers de Instagram y flyers:
+ * `/p/b8492d6d`. Sirve directamente la ficha y su tarjeta Open Graph (foto y
+ * precio) con canonical apuntando a `/propiedad/...`.
+ */
+export function buildPropertyShortPath(property: Pick<Property, 'id'>): string {
+  const shortId = property.id.replace(/[^0-9a-f]/gi, '').slice(0, 8).toLowerCase();
+  return shortId.length === 8 ? `/p/${shortId}` : `/properties/${property.id}`;
+}
+
 /** Extrae el identificador corto (8 hex) o UUID completo al final del slug. */
 export function extractPropertyShortId(slug: string): string | null {
   const trimmed = slug.trim().toLowerCase();

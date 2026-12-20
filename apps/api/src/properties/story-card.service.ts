@@ -194,18 +194,14 @@ function resolveBrandLine(settings: BrokerSettings | null): { brand: string; pho
   return { brand, phone };
 }
 
-function buildPublicPropertyUrl(property: PropertyWithCover, webBaseUrl: string): string {
+function buildShortPropertyUrl(property: PropertyWithCover, webBaseUrl: string): string {
   const origin = webBaseUrl.replace(/\/+$/, '') || 'https://www.lisethvalladares.com';
   const shortId = property.id.replace(/[^0-9a-f]/gi, '').slice(0, 8).toLowerCase();
-  const baseText = [
-    sanitizeText(property.title) || TYPE_LABELS[property.type],
-    sanitizeText(property.urbanization),
-    sanitizeText(property.municipality || property.city),
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const slug = slugify(baseText).slice(0, 56).replace(/-+$/, '');
-  return slug ? `${origin}/propiedad/${slug}-${shortId}` : `${origin}/properties/${property.id}`;
+  return shortId.length === 8 ? `${origin}/p/${shortId}` : `${origin}/properties/${property.id}`;
+}
+
+function formatShortDisplayUrl(property: PropertyWithCover, webBaseUrl: string): string {
+  return buildShortPropertyUrl(property, webBaseUrl).replace(/^https?:\/\/(?:www\.)?/i, '');
 }
 
 function lvgEmblemSvg(size: number): string {
@@ -331,6 +327,13 @@ export class StoryCardService {
       .png()
       .toBuffer();
 
+    const configuredSite = this.configService?.get<string>('WEB_BASE_URL') || '';
+    const siteUrl = /^https?:\/\/(?!localhost|127\.0\.0\.1)/i.test(configuredSite)
+      ? configuredSite
+      : 'https://www.lisethvalladares.com';
+    const shortUrl = buildShortPropertyUrl(property, siteUrl);
+    const footerUrl = formatShortDisplayUrl(property, siteUrl);
+
     const overlaySvg = this.buildOverlaySvg({
       property,
       settings,
@@ -344,6 +347,7 @@ export class StoryCardService {
       hidePrice,
       customCta: options.cta,
       includeQr,
+      footerUrl,
     });
     composites.push({ input: Buffer.from(overlaySvg), top: 0, left: 0 });
     composites.push({
@@ -353,13 +357,8 @@ export class StoryCardService {
     });
 
     if (includeQr) {
-      const configuredSite = this.configService?.get<string>('WEB_BASE_URL') || '';
-      const siteUrl = /^https?:\/\/(?!localhost|127\.0\.0\.1)/i.test(configuredSite)
-        ? configuredSite
-        : 'https://www.lisethvalladares.com';
-      const qrTarget = buildPublicPropertyUrl(property, siteUrl);
       const qrSize = isStory ? 156 : 132;
-      const qrSvg = await QRCode.toString(qrTarget, {
+      const qrSvg = await QRCode.toString(shortUrl, {
         type: 'svg',
         margin: 1,
         width: qrSize,
@@ -434,6 +433,7 @@ export class StoryCardService {
     hidePrice: boolean;
     customCta?: string;
     includeQr: boolean;
+    footerUrl: string;
   }): string {
     const {
       property,
@@ -448,6 +448,7 @@ export class StoryCardService {
       hidePrice,
       customCta,
       includeQr,
+      footerUrl,
     } = params;
 
     const panelBg = isLight ? '#F5F1E8' : '#100F0D';
@@ -684,7 +685,7 @@ export class StoryCardService {
             font-size="${isStory ? 24 : 21}" font-weight="700" letter-spacing="3.4">${escapeXml(brand.toUpperCase())}</text>
       <text x="${width / 2}" y="${footerUrlY}" text-anchor="middle" fill="${isLight ? GOLD_DEEP : GOLD}"
             font-family="DejaVu Sans, Liberation Sans, Segoe UI, Arial, sans-serif"
-            font-size="${isStory ? 23 : 20}" font-weight="500" letter-spacing="1.2">www.lisethvalladares.com</text>
+            font-size="${isStory ? 23 : 20}" font-weight="500" letter-spacing="1.2">${escapeXml(footerUrl)}</text>
     </svg>`;
   }
 

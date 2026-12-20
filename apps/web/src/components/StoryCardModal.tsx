@@ -12,8 +12,8 @@ import { resolveImageUrl } from '../lib/config';
 import { propertyTypeLabel } from '../lib/format';
 import {
   buildInstagramCaption,
-  buildPropertyPath,
   buildPropertyShareCaption,
+  buildPropertyShortPath,
   buildTeaserCaption,
 } from '../lib/propertyUrl';
 
@@ -34,6 +34,7 @@ const BADGE_OPTIONS: Array<{ value: StoryCardBadge; label: string }> = [
 
 const CTA_PRESETS = [
   { label: 'WhatsApp (teléfono)', value: '' },
+  { label: 'Enlace en siguiente estado', value: 'Toca el siguiente estado para ver fotos' },
   { label: 'Responde "INFO" para video', value: 'Responde "INFO" para video y detalles' },
   { label: 'Agenda tu visita hoy', value: 'Agenda tu visita hoy por WhatsApp' },
 ];
@@ -43,7 +44,7 @@ export function StoryCardModal({ property, onClose }: StoryCardModalProps) {
   const [theme, setTheme] = useState<StoryCardTheme>('dark');
   const [badge, setBadge] = useState<StoryCardBadge>('');
   const [hidePrice, setHidePrice] = useState(false);
-  const [includeQr, setIncludeQr] = useState(true);
+  const [includeQr, setIncludeQr] = useState(false);
   const [cta, setCta] = useState('');
   const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
 
@@ -69,7 +70,7 @@ export function StoryCardModal({ property, onClose }: StoryCardModalProps) {
     setTheme('dark');
     setBadge('');
     setHidePrice(false);
-    setIncludeQr(true);
+    setIncludeQr(false);
     setCta('');
     setFeedback(null);
     setSelectedMediaIds(propertyPhotos.length > 0 ? [propertyPhotos[0].id] : []);
@@ -143,9 +144,10 @@ export function StoryCardModal({ property, onClose }: StoryCardModalProps) {
   const heading = property.title?.trim() || propertyTypeLabel(property.type);
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://www.lisethvalladares.com';
-  const publicUrl = `${origin}${buildPropertyPath(property)}`;
-  const waCaption = buildPropertyShareCaption(property, publicUrl);
-  const igCaption = buildInstagramCaption(property, publicUrl, hidePrice);
+  const shortUrl = `${origin}${buildPropertyShortPath(property)}`;
+  const shortDisplayUrl = shortUrl.replace(/^https?:\/\/(?:www\.)?/i, '');
+  const waCaption = buildPropertyShareCaption(property, shortUrl);
+  const igCaption = buildInstagramCaption(property, shortUrl, hidePrice);
   const teaserCaption = buildTeaserCaption(property);
   const isCollage = selectedMediaIds.length >= 2;
   const filename = `${isCollage ? 'collage-' : ''}${format === 'story' ? 'estado' : 'post'}-${property.id.slice(0, 8)}.jpg`;
@@ -372,7 +374,7 @@ export function StoryCardModal({ property, onClose }: StoryCardModalProps) {
                     checked={includeQr}
                     onChange={(event) => setIncludeQr(event.target.checked)}
                   />
-                  <span>Incluir código QR escaneable a la ficha</span>
+                  <span>Incluir código QR (útil para imprimir o mostrar en pantalla)</span>
                 </label>
                 <label className="story-toggle">
                   <input
@@ -399,6 +401,27 @@ export function StoryCardModal({ property, onClose }: StoryCardModalProps) {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="story-control-group">
+              <span className="story-control-label">Enlace corto clicable (WhatsApp / IG)</span>
+              <div className="story-short-link-box">
+                <code className="story-short-link-code" title={shortUrl}>
+                  {shortDisplayUrl}
+                </code>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => copyText(shortUrl, 'Enlace corto')}
+                >
+                  Copiar enlace
+                </button>
+              </div>
+              <p className="field-hint">
+                En Estados de WhatsApp: sube esta imagen (Estado 1) y pega el enlace en un Estado
+                de texto (lápiz) para que salga la tarjeta clicable con foto. En Instagram Stories,
+                pégalo en el Sticker de Enlace.
+              </p>
             </div>
 
             <div className="story-control-group">

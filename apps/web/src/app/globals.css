@@ -2901,3 +2901,31 @@ body:has(.pwa-banner) main.page {
   font-size: 0.9rem;
   cursor: pointer;
 }
+
+.story-short-link-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+}
+
+.story-short-link-code {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.story-short-link-box .btn {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.84rem;
+  min-height: 2rem;
+}
