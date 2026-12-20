@@ -1,8 +1,8 @@
-export const FALLBACK_PORTAL_NAME = 'Portal de captaciones';
-export const FALLBACK_PORTAL_SLOGAN = 'Portal de captaciones en San Cristóbal, Táchira';
-export const FALLBACK_PORTAL_LEGAL = 'Portal de captaciones · San Cristóbal, Táchira';
+export const FALLBACK_PORTAL_NAME = 'Liseth Valladares';
+export const FALLBACK_PORTAL_SLOGAN = 'Asesoría inmobiliaria en San Cristóbal, Táchira y Venezuela';
+export const FALLBACK_PORTAL_LEGAL = 'Liseth Valladares · Asesora Inmobiliaria · San Cristóbal, Táchira, Venezuela';
 export const FALLBACK_ABOUT_TEXT =
-  'Portal de captaciones en San Cristóbal, Táchira. Publicamos inmuebles con acceso de la asesora y de quien ella autorice.';
+  'Asesoría inmobiliaria en San Cristóbal, Táchira y Venezuela. Compra, venta y alquiler de quintas, apartamentos, townhouses y locales con atención directa.';
 
 export const COLOR_PRESETS = [
   { id: 'c21', label: 'Dorado y negro (Century 21)', primary: '#BEAF87', secondary: '#121212' },
