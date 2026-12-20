@@ -74,4 +74,31 @@ describe('MediaStorageService', () => {
       service.deleteFile('/media/properties/property-123/does-not-exist.jpg'),
     ).resolves.toBeUndefined();
   });
+
+  it('guarda assets del broker en disco local cuando R2 no esta configurado', async () => {
+    const url = await service.saveBrokerAsset('logo', {
+      originalname: 'mi-logo.png',
+      buffer: Buffer.from('png-bytes'),
+    });
+
+    expect(url).toBe('/media/broker/logo.png');
+    expect(service.isR2Enabled()).toBe(false);
+  });
+
+  it('activa modo R2 cuando todas las variables R2_* validas estan configuradas', () => {
+    const env: Record<string, string> = {
+      MEDIA_STORAGE_PATH: tempStorageRoot,
+      R2_ACCOUNT_ID: 'acc-123',
+      R2_BUCKET: 'vallecaro-media',
+      R2_ACCESS_KEY_ID: 'key-123',
+      R2_SECRET_ACCESS_KEY: 'secret-123',
+      R2_PUBLIC_URL: 'https://pub-demo.r2.dev/',
+    };
+    const r2ConfigService = {
+      get: jest.fn((key: string, defaultValue?: string) => env[key] ?? defaultValue),
+    } as unknown as ConfigService;
+
+    const r2Service = new MediaStorageService(r2ConfigService);
+    expect(r2Service.isR2Enabled()).toBe(true);
+  });
 });

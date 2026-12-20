@@ -8,6 +8,12 @@
 const DEFAULT_API_BASE_URL = 'http://localhost:3001/api/v1';
 
 export function getApiBaseUrl(): string {
+  if (typeof window === 'undefined') {
+    const internal = process.env.INTERNAL_API_BASE_URL;
+    if (internal && internal.length > 0) {
+      return internal.replace(/\/$/, '');
+    }
+  }
   const value = process.env.NEXT_PUBLIC_API_BASE_URL;
   const resolved = value && value.length > 0 ? value.replace(/\/$/, '') : DEFAULT_API_BASE_URL;
   // En el servidor de Next, una ruta relativa (`/api/v1`) no llega a Nest.
@@ -40,23 +46,30 @@ export function resolveMediaUrl(url: string): string {
 /** Anchos que genera la API en `/media/w/<ancho>/properties/...` (image-variants.handler.ts). */
 export type ImageWidth = 320 | 640 | 1080 | 1600;
 
-const RESIZABLE_PHOTO = /^\/media\/(properties\/[^/]+\/[^/]+\.(?:jpe?g|png|webp))$/i;
+const LOCAL_RESIZABLE_PHOTO = /^\/media\/(properties\/[^/]+\/[^/]+\.(?:jpe?g|png|webp))$/i;
+const REMOTE_RESIZABLE_PHOTO = /^(https?:\/\/[^/]+)\/(properties\/[^/]+\/[^/]+\.(?:jpe?g|png|webp))$/i;
 
 /**
- * URL de una version reducida (WebP) de una foto de propiedad. Para
- * cualquier otra URL devuelve la original.
+ * URL de una version reducida (WebP) de una foto de propiedad, tanto si se
+ * sirve desde la API local (`/media/w/<ancho>/...`) como desde Cloudflare R2
+ * (`https://.../variants/<ancho>/properties/...webp`). Para cualquier otra URL
+ * devuelve la original.
  */
 export function resolveImageUrl(url: string, width: ImageWidth): string {
-  const match = RESIZABLE_PHOTO.exec(url);
-  if (!match) {
-    return resolveMediaUrl(url);
+  const localMatch = LOCAL_RESIZABLE_PHOTO.exec(url);
+  if (localMatch) {
+    return `${getMediaBaseUrl()}/media/w/${width}/${localMatch[1]}`;
   }
-  return `${getMediaBaseUrl()}/media/w/${width}/${match[1]}`;
+  const remoteMatch = REMOTE_RESIZABLE_PHOTO.exec(url);
+  if (remoteMatch) {
+    return `${remoteMatch[1]}/variants/${width}/${remoteMatch[2]}.webp`;
+  }
+  return resolveMediaUrl(url);
 }
 
 /** `srcset` con varias variantes para que el navegador elija segun pantalla. */
 export function imageSrcSet(url: string, widths: ImageWidth[]): string | undefined {
-  if (!RESIZABLE_PHOTO.test(url)) {
+  if (!LOCAL_RESIZABLE_PHOTO.test(url) && !REMOTE_RESIZABLE_PHOTO.test(url)) {
     return undefined;
   }
   return widths.map((width) => `${resolveImageUrl(url, width)} ${width}w`).join(', ');

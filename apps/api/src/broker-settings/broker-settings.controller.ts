@@ -10,22 +10,18 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { MediaStorageService } from '../property-media/media-storage.service';
 import { BrokerSettingsService } from './broker-settings.service';
 import { UpdateBrokerSettingsDto } from './dto/update-broker-settings.dto';
 
-function brokerUploadDir() {
-  const dir = path.join(process.cwd(), 'storage', 'broker');
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
-}
-
 @Controller()
 export class BrokerSettingsController {
-  constructor(private readonly settingsService: BrokerSettingsService) {}
+  constructor(
+    private readonly settingsService: BrokerSettingsService,
+    private readonly mediaStorageService: MediaStorageService,
+  ) {}
 
   @Get('broker-settings')
   getPublic() {
@@ -42,10 +38,7 @@ export class BrokerSettingsController {
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (_req, _file, cb) => cb(null, brokerUploadDir()),
-        filename: (_req, file, cb) => cb(null, `logo${path.extname(file.originalname).toLowerCase()}`),
-      }),
+      storage: memoryStorage(),
       limits: { fileSize: 5 * 1024 * 1024 },
     }),
   )
@@ -53,17 +46,15 @@ export class BrokerSettingsController {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
-    return this.settingsService.setAssetUrl('logo', `/media/broker/${file.filename}`);
+    const url = await this.mediaStorageService.saveBrokerAsset('logo', file);
+    return this.settingsService.setAssetUrl('logo', url);
   }
 
   @Post('admin/broker-settings/photo')
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (_req, _file, cb) => cb(null, brokerUploadDir()),
-        filename: (_req, file, cb) => cb(null, `photo${path.extname(file.originalname).toLowerCase()}`),
-      }),
+      storage: memoryStorage(),
       limits: { fileSize: 5 * 1024 * 1024 },
     }),
   )
@@ -71,6 +62,7 @@ export class BrokerSettingsController {
     if (!file) {
       throw new BadRequestException('No se recibió ningún archivo');
     }
-    return this.settingsService.setAssetUrl('photo', `/media/broker/${file.filename}`);
+    const url = await this.mediaStorageService.saveBrokerAsset('photo', file);
+    return this.settingsService.setAssetUrl('photo', url);
   }
 }

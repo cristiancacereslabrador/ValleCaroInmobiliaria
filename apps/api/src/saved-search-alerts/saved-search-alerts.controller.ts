@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Ip, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Ip, Param, Post } from '@nestjs/common';
 import { SavedSearchAlertsService } from './saved-search-alerts.service';
 import { CreateSavedSearchAlertDto } from './dto/create-saved-search-alert.dto';
 
@@ -18,8 +18,13 @@ export class SavedSearchAlertsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() dto: CreateSavedSearchAlertDto, @Ip() ip: string) {
-    return this.savedSearchAlertsService.create(dto, ip ?? null);
+  create(
+    @Body() dto: CreateSavedSearchAlertDto,
+    @Ip() ip: string,
+    @Headers('cf-connecting-ip') cfIp?: string,
+  ) {
+    const clientIp = cfIp?.split(',')[0]?.trim() || ip || null;
+    return this.savedSearchAlertsService.create(dto, clientIp);
   }
 
   @Get('confirm/:token')

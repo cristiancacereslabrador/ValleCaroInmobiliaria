@@ -43,6 +43,12 @@ services:
       MEDIA_STORAGE_PATH: storage/properties
       MEDIA_MAX_IMAGE_SIZE_MB: ${MEDIA_MAX_IMAGE_SIZE_MB:-20}
       MEDIA_MAX_VIDEO_SIZE_MB: ${MEDIA_MAX_VIDEO_SIZE_MB:-500}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -51,6 +57,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-alertas@localhost}
       SMTP_NOTIFY_TO: ${SMTP_NOTIFY_TO:-}
       SMTP_NOTIFY_CC: ${SMTP_NOTIFY_CC:-}
+      ALERT_RATE_LIMIT_IP_MAX: ${ALERT_RATE_LIMIT_IP_MAX:-30}
     volumes:
       - media_data:/app/apps/api/storage
     expose:
@@ -64,6 +71,8 @@ services:
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost/api/v1}
         NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_API_KEY:-}
     restart: unless-stopped
+    environment:
+      INTERNAL_API_BASE_URL: http://api:3001/api/v1
     depends_on:
       - api
 
@@ -80,6 +89,7 @@ services:
       DOMAIN: ${DOMAIN:-localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/etc/caddy/certs:ro
       - caddy_data:/data
       - caddy_config:/config
 
