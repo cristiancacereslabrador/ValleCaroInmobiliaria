@@ -20,6 +20,7 @@ import { createProperty, updateProperty } from '../lib/api/properties';
 import { ApiError } from '../lib/api/client';
 import { MediaUploader } from './MediaUploader';
 import { MediaGallery } from './MediaGallery';
+import { LocationPickerMap } from './LocationPickerMap';
 
 /** '' = no indicado. */
 type TriStateFormValue = '' | 'true' | 'false';
@@ -501,6 +502,16 @@ export function PropertyForm({ mode, propertyId, initialProperty }: PropertyForm
             type="text"
             value={form.postalCode}
             onChange={(event) => setField('postalCode', event.target.value)}
+          />
+        </div>
+
+        <div className="field" style={{ gridColumn: '1 / -1' }}>
+          <LocationPickerMap
+            latitude={form.latitude}
+            longitude={form.longitude}
+            onChange={({ latitude, longitude }) =>
+              setForm((prev) => ({ ...prev, latitude, longitude }))
+            }
           />
         </div>
 

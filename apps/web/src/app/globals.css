@@ -1602,7 +1602,8 @@ main.page {
   align-items: flex-end;
   padding: 7rem 1.5rem 3rem;
   background-color: #121212;
-  background-image: linear-gradient(180deg, rgba(18, 18, 18, 0.15) 0%, rgba(18, 18, 18, 0.78) 100%);
+  background-image: linear-gradient(180deg, rgba(18, 18, 18, 0.22) 0%, rgba(18, 18, 18, 0.78) 100%),
+    url('/brand/hero.png');
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -2457,4 +2458,52 @@ body:has(.pwa-banner) main.page {
   .testimonial-editor-row {
     grid-template-columns: 1fr;
   }
+}
+
+.detail-map-section {
+  margin-bottom: 1.5rem;
+}
+
+.detail-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.detail-map-header h2 {
+  margin: 0;
+}
+
+.detail-map-link {
+  font-size: 0.85rem;
+}
+
+.location-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.location-picker-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.location-picker-hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.location-picker-map {
+  height: 280px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
 }

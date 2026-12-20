@@ -291,8 +291,10 @@ export class PropertiesService {
    * Resuelve las coordenadas a persistir para create/update:
    * - Si llegan `latitude`/`longitude` explicitas en el DTO, se usan tal
    *   cual (ya validadas en rango por CreatePropertyDto/UpdatePropertyDto).
-   * - Si llega `address` (nueva o distinta de la existente) sin coordenadas
-   *   explicitas, se geocodifica automaticamente.
+   * - Si cambia la ubicacion (direccion, urbanizacion, municipio, ciudad o
+   *   estado) o la propiedad no tiene coordenadas guardadas, se geocodifica
+   *   combinando el contexto venezolano (estado/Tachira + Venezuela) con
+   *   fallbacks progresivos para direcciones cortas.
    * - En cualquier otro caso, se devuelve `undefined` (no tocar el valor
    *   existente en `update`).
    */
@@ -304,23 +306,110 @@ export class PropertiesService {
       return { latitude: dto.latitude, longitude: dto.longitude };
     }
 
-    const addressChanged = dto.address !== undefined && dto.address !== existing?.address;
+    const locationChanged =
+      (dto.address !== undefined && dto.address !== existing?.address) ||
+      (dto.urbanization !== undefined && dto.urbanization !== existing?.urbanization) ||
+      (dto.parish !== undefined && dto.parish !== existing?.parish) ||
+      (dto.municipality !== undefined && dto.municipality !== existing?.municipality) ||
+      (dto.city !== undefined && dto.city !== existing?.city) ||
+      (dto.state !== undefined && dto.state !== existing?.state);
     const hasNoStoredCoordinates = !existing?.latitude || !existing?.longitude;
 
-    if (dto.address && (addressChanged || hasNoStoredCoordinates)) {
-      const coordinates = await this.geocodingService.geocodeAddress(dto.address);
+    if (!locationChanged && !hasNoStoredCoordinates) {
+      return undefined;
+    }
 
-      if (!coordinates) {
-        this.logger.warn(
-          `No se pudieron obtener coordenadas para la direccion "${dto.address}"; la propiedad se guarda sin ubicacion en mapa`,
-        );
-        return undefined;
+    const queries = this.buildGeocodingQueries(dto, existing);
+    for (const query of queries) {
+      const coordinates = await this.geocodingService.geocodeAddress(query);
+      if (coordinates) {
+        return coordinates;
       }
+    }
 
-      return coordinates;
+    if (queries.length > 0) {
+      this.logger.warn(
+        `No se pudieron obtener coordenadas para "${queries[0]}"; la propiedad se guarda sin ubicacion en mapa`,
+      );
     }
 
     return undefined;
+  }
+
+  private buildGeocodingQueries(
+    dto: CreatePropertyDto | UpdatePropertyDto,
+    existing?: Property,
+  ): string[] {
+    const pick = (next?: string, prev?: string | null) =>
+      (next !== undefined ? next : (prev ?? '')).trim();
+
+    const address = pick(dto.address, existing?.address);
+    const urbanization = pick(dto.urbanization, existing?.urbanization);
+    const parish = pick(dto.parish, existing?.parish);
+    const municipality = pick(dto.municipality, existing?.municipality);
+    const city = pick(dto.city, existing?.city);
+    const state = pick(dto.state, existing?.state);
+
+    if (!address && !urbanization) {
+      return [];
+    }
+
+    const normalize = (value: string) =>
+      value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const joinUnique = (parts: string[]): string => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const part of parts) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const norm = normalize(trimmed);
+        if (!norm || seen.has(norm)) continue;
+        // Evita duplicar si una parte mas larga ya incluye esta palabra/frase.
+        if (out.some((existingPart) => normalize(existingPart).includes(norm))) {
+          continue;
+        }
+        seen.add(norm);
+        out.push(trimmed);
+      }
+      return out.join(', ');
+    };
+
+    const rawCombined = joinUnique([urbanization, address, parish, municipality, city, state]);
+    const rawNorm = normalize(rawCombined);
+
+    const hasExplicitCountryOrState =
+      rawNorm.includes('venezuela') || rawNorm.includes('tachira');
+
+    const regionSuffix = hasExplicitCountryOrState
+      ? []
+      : state
+        ? ['Venezuela']
+        : ['Táchira', 'Venezuela'];
+
+    const candidates = [
+      joinUnique([urbanization, address, parish, municipality, city, state, ...regionSuffix]),
+      address ? joinUnique([address, city || municipality, state || 'Táchira', 'Venezuela']) : '',
+      urbanization
+        ? joinUnique([urbanization, city || municipality, state || 'Táchira', 'Venezuela'])
+        : '',
+    ];
+
+    const uniqueQueries: string[] = [];
+    const seenQueries = new Set<string>();
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      const key = normalize(candidate);
+      if (seenQueries.has(key)) continue;
+      seenQueries.add(key);
+      uniqueQueries.push(candidate);
+    }
+    return uniqueQueries;
   }
 
   private async findEntityOrFail(id: string): Promise<Property> {

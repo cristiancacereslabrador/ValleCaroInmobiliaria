@@ -115,6 +115,30 @@ describe('PropertiesService', () => {
       expect(result.longitude).toBe('-72.2293373');
     });
 
+    it('agrega urbanizacion y contexto Tachira/Venezuela cuando la direccion es corta', async () => {
+      geocodingService.geocodeAddress.mockResolvedValue({
+        latitude: 7.775,
+        longitude: -72.21,
+      });
+
+      const dto = {
+        type: PropertyType.HOUSE,
+        operationType: OperationType.SALE,
+        price: 120000,
+        address: 'La Castellana',
+        urbanization: 'Cantarana Suites',
+        state: 'Táchira',
+      };
+
+      const result = await service.create(dto as any);
+
+      expect(geocodingService.geocodeAddress).toHaveBeenCalledWith(
+        'Cantarana Suites, La Castellana, Táchira',
+      );
+      expect(result.latitude).toBe('7.775');
+      expect(result.longitude).toBe('-72.21');
+    });
+
     it('guarda la propiedad sin coordenadas si la direccion no es geocodificable (no bloquea la creacion)', async () => {
       geocodingService.geocodeAddress.mockResolvedValue(null);
 

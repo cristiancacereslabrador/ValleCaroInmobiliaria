@@ -10,11 +10,15 @@ interface PropertyMapProps {
   longitude: string | null;
 }
 
+function buildGoogleMapsExternalUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+}
+
 /**
  * Mapa de detalle de una propiedad (tasks.md 9.1): marcador centrado en sus
- * coordenadas, o ausencia total del componente si la propiedad no tiene
- * coordenadas asignadas (property-geolocation spec, Scenario "Propiedad sin
- * coordenadas").
+ * coordenadas + enlace directo para abrir en Google Maps (util en moviles o
+ * conexiones donde Maps JS tarda en cargar), o ausencia total del componente
+ * si la propiedad no tiene coordenadas asignadas.
  */
 export function PropertyMap({ latitude, longitude }: PropertyMapProps) {
   if (!latitude || !longitude) {
@@ -29,19 +33,29 @@ export function PropertyMap({ latitude, longitude }: PropertyMapProps) {
   }
 
   const apiKey = getGoogleMapsApiKey();
-
-  if (!apiKey) {
-    return (
-      <div className="detail-map-wrapper">
-        <MapUnavailableNotice reason="missingKey" />
-      </div>
-    );
-  }
+  const externalUrl = buildGoogleMapsExternalUrl(lat, lng);
 
   return (
-    <div className="detail-map-wrapper">
-      <PropertyMapLoaded lat={lat} lng={lng} apiKey={apiKey} />
-    </div>
+    <section className="section section-flush detail-map-section">
+      <div className="detail-map-header">
+        <h2>Ubicación</h2>
+        <a
+          href={externalUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="btn btn-secondary detail-map-link"
+        >
+          Abrir en Google Maps
+        </a>
+      </div>
+      <div className="detail-map-wrapper">
+        {!apiKey ? (
+          <MapUnavailableNotice reason="missingKey" />
+        ) : (
+          <PropertyMapLoaded lat={lat} lng={lng} apiKey={apiKey} />
+        )}
+      </div>
+    </section>
   );
 }
 
