@@ -24,12 +24,22 @@ function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
 }
 
+const DEVELOPER_EMAIL_HREF = 'mailto:cristianvianey@gmail.com';
 const DEVELOPER_WHATSAPP_HREF = 'https://wa.me/584247411959';
 
 function DeveloperCredit() {
   return (
     <div className="developer-credit">
-      <span>Desarrollado por: Cristian Cáceres</span>
+      <span>
+        Desarrollado por:{' '}
+        <a
+          href={DEVELOPER_EMAIL_HREF}
+          className="developer-credit-name"
+          title="Enviar correo a cristianvianey@gmail.com"
+        >
+          Cristian Cáceres
+        </a>
+      </span>
       <a
         href={DEVELOPER_WHATSAPP_HREF}
         target="_blank"
