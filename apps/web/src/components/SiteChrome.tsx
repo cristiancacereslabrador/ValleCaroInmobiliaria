@@ -89,8 +89,6 @@ export function SiteChrome({ children }: { children: ReactNode }) {
     if (settings.secondaryColor) {
       root.style.setProperty('--color-primary-dark', settings.secondaryColor);
     }
-    const title = settings.businessName?.trim() || FALLBACK_PORTAL_NAME;
-    document.title = title;
   }, [settings]);
 
   async function handleLogout() {
@@ -295,10 +293,21 @@ export function SiteChrome({ children }: { children: ReactNode }) {
               </p>
             </div>
             <div>
-              <p className="footer-label">Cobertura</p>
-              <p>{settings?.coverageText || 'San Cristóbal, Táchira, Venezuela'}</p>
+              <p className="footer-label">Propiedades</p>
               <p>
-                <Link href="/contacto">Agendar visita</Link>
+                <Link href="/inmuebles/apartamentos-en-venta-san-cristobal">Apartamentos en venta</Link>
+              </p>
+              <p>
+                <Link href="/inmuebles/quintas-en-venta-san-cristobal">Quintas en venta</Link>
+              </p>
+              <p>
+                <Link href="/inmuebles/townhouses-en-venta-san-cristobal">Townhouses en venta</Link>
+              </p>
+              <p>
+                <Link href="/inmuebles/alquiler-en-san-cristobal">Inmuebles en alquiler</Link>
+              </p>
+              <p>
+                <Link href="/inmuebles/propiedades-en-venta-venezuela">Propiedades en Venezuela</Link>
               </p>
             </div>
           </div>

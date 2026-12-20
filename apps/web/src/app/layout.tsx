@@ -5,8 +5,11 @@ import './mobile-app.css';
 import 'pannellum/build/pannellum.css';
 import { SiteChrome } from '../components/SiteChrome';
 import { PwaRegister } from '../components/PwaRegister';
-import { getBrokerSettings } from '../lib/api/brokerSettings';
-import { DEFAULT_PRIMARY_COLOR, FALLBACK_PORTAL_NAME, FALLBACK_PORTAL_SLOGAN } from '../lib/branding';
+import { getServerBrokerSettings } from '../lib/api/server';
+import { DEFAULT_PRIMARY_COLOR } from '../lib/branding';
+import { buildOrganizationJsonLd, buildRootMetadata, safeJsonLd } from '../lib/seo';
+
+export const dynamic = 'force-dynamic';
 
 const outfit = Outfit({
   subsets: ['latin'],
@@ -23,46 +26,31 @@ const cormorant = Cormorant_Garamond({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  try {
-    const settings = await getBrokerSettings();
-    const title = settings.businessName?.trim() || FALLBACK_PORTAL_NAME;
-    return {
-      title,
-      description: settings.slogan?.trim() || FALLBACK_PORTAL_SLOGAN,
-      applicationName: title,
-      appleWebApp: {
-        capable: true,
-        title,
-        statusBarStyle: 'default',
-      },
-      robots: process.env.NODE_ENV === 'production' ? { index: true, follow: true } : { index: false, follow: false },
-    };
-  } catch {
-    return {
-      title: FALLBACK_PORTAL_NAME,
-      description: FALLBACK_PORTAL_SLOGAN,
-      applicationName: FALLBACK_PORTAL_NAME,
-      appleWebApp: {
-        capable: true,
-        title: FALLBACK_PORTAL_NAME,
-        statusBarStyle: 'default',
-      },
-      robots: process.env.NODE_ENV === 'production' ? { index: true, follow: true } : { index: false, follow: false },
-    };
-  }
+  const settings = await getServerBrokerSettings();
+  return buildRootMetadata(settings);
 }
 
 export const viewport: Viewport = {
-  themeColor: DEFAULT_PRIMARY_COLOR,
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#121212' },
+    { media: '(prefers-color-scheme: light)', color: DEFAULT_PRIMARY_COLOR },
+  ],
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const settings = await getServerBrokerSettings();
+  const organizationJsonLd = buildOrganizationJsonLd(settings);
+
   return (
     <html lang="es-VE" className={`${outfit.variable} ${cormorant.variable}`}>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationJsonLd) }}
+        />
         <PwaRegister />
         <SiteChrome>{children}</SiteChrome>
       </body>

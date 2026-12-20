@@ -6,6 +6,60 @@
  */
 
 const DEFAULT_API_BASE_URL = 'http://localhost:3001/api/v1';
+const DEFAULT_SITE_URL = 'https://www.lisethvalladares.com';
+
+function normalizeOrigin(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * URL pública canónica del portal (para `metadataBase`, Open Graph, canonical,
+ * sitemap y JSON-LD). Nunca devuelve hosts internos de Docker ni localhost en
+ * producción.
+ */
+export function getSiteUrl(): string {
+  const explicit =
+    normalizeOrigin(process.env.SITE_URL) ?? normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL);
+  if (explicit) {
+    return explicit;
+  }
+
+  const fromApi = normalizeOrigin(process.env.NEXT_PUBLIC_API_BASE_URL);
+  if (fromApi && !/\/\/(localhost|127\.0\.0\.1|api)(:\d+)?$/i.test(fromApi)) {
+    return fromApi;
+  }
+
+  return DEFAULT_SITE_URL;
+}
+
+/**
+ * Convierte cualquier ruta de imagen o asset a una URL pública absoluta
+ * apta para crawlers sociales (WhatsApp, Facebook, X, Google). A diferencia de
+ * `resolveMediaUrl`, nunca antepone `INTERNAL_API_BASE_URL` (`http://api:3001`).
+ */
+export function resolvePublicMediaUrl(url: string): string {
+  const trimmed = url.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (/^(localhost|127\.0\.0\.1|api)$/i.test(parsed.hostname)) {
+        return `${getSiteUrl()}${parsed.pathname}${parsed.search}`;
+      }
+      return trimmed;
+    } catch {
+      return `${getSiteUrl()}/${trimmed.replace(/^\/+/, '')}`;
+    }
+  }
+  return `${getSiteUrl()}${trimmed.startsWith('/') ? trimmed : `/${trimmed}`}`;
+}
 
 export function getApiBaseUrl(): string {
   if (typeof window === 'undefined') {

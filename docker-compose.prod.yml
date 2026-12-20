@@ -69,10 +69,12 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost/api/v1}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-${WEB_BASE_URL:-https://www.lisethvalladares.com}}
         NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_API_KEY:-}
     restart: unless-stopped
     environment:
       INTERNAL_API_BASE_URL: http://api:3001/api/v1
+      SITE_URL: ${WEB_BASE_URL:-${NEXT_PUBLIC_SITE_URL:-https://www.lisethvalladares.com}}
     depends_on:
       - api
 

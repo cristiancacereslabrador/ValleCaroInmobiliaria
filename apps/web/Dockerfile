@@ -6,8 +6,10 @@ COPY apps/web/package.json apps/web/package.json
 RUN npm ci --workspace=apps/web --include-workspace-root
 COPY apps/web apps/web
 ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:3001/api/v1
+ARG NEXT_PUBLIC_SITE_URL=https://www.lisethvalladares.com
 ARG NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_API_KEY=
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_API_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_API_KEY
 RUN npm run build --workspace=apps/web
 
