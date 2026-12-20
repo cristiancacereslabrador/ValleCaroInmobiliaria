@@ -23,7 +23,7 @@ export const DEFAULT_OG_IMAGE_WIDTH = 1200;
 export const DEFAULT_OG_IMAGE_HEIGHT = 630;
 
 const DEFAULT_SEO_DESCRIPTION =
-  'Compra, venta y alquiler de propiedades en San Cristóbal, Táchira y Venezuela: quintas, apartamentos, townhouses, casas y locales con fotos reales, mapa y atención directa por WhatsApp.';
+  'Quintas, apartamentos, casas y locales en venta y alquiler en San Cristóbal, Táchira y Venezuela. Fotos reales, mapa y atención directa por WhatsApp.';
 
 const DEFAULT_SEO_KEYWORDS = [
   'comprar propiedades en Venezuela',
@@ -52,13 +52,36 @@ function trimText(value: string | null | undefined, maxLength: number): string {
   return `${(lastSpace > maxLength * 0.6 ? slice.slice(0, lastSpace) : slice).trimEnd()}…`;
 }
 
+export function resolveAdvisorShortName(settings: BrokerSettings | null): string | null {
+  const raw = settings?.advisorName?.trim();
+  if (!raw) return null;
+  const parts = raw.split(/\s+/);
+  if (parts.length >= 3) {
+    // Ej. "Liseth Carolina Valladares Gutiérrez" -> "Liseth Valladares"
+    return `${parts[0]} ${parts[2]}`;
+  }
+  return parts.slice(0, 2).join(' ');
+}
+
 export function resolveSiteName(settings: BrokerSettings | null): string {
-  return settings?.businessName?.trim() || FALLBACK_PORTAL_NAME;
+  const configured = settings?.businessName?.trim();
+  if (configured && configured.toLowerCase() !== FALLBACK_PORTAL_NAME.toLowerCase()) {
+    return configured;
+  }
+  const advisorShort = resolveAdvisorShortName(settings);
+  if (advisorShort) {
+    return `${advisorShort} · Bienes Raíces`;
+  }
+  return configured || FALLBACK_PORTAL_NAME;
 }
 
 export function resolveSiteDescription(settings: BrokerSettings | null): string {
   const slogan = settings?.slogan?.trim().replace(/\.+$/, '');
-  if (!slogan || slogan === FALLBACK_PORTAL_SLOGAN) {
+  if (
+    !slogan ||
+    slogan === FALLBACK_PORTAL_SLOGAN ||
+    /^captaciones\b/i.test(slogan)
+  ) {
     return DEFAULT_SEO_DESCRIPTION;
   }
   if (slogan.length >= 90) {
@@ -71,11 +94,13 @@ export function resolveSiteDescription(settings: BrokerSettings | null): string 
 }
 
 export function getDefaultOgImage(siteName: string) {
+  const url = `${getSiteUrl()}${DEFAULT_OG_IMAGE_PATH}`;
   return {
-    url: `${getSiteUrl()}${DEFAULT_OG_IMAGE_PATH}`,
+    url,
+    secureUrl: url,
     width: DEFAULT_OG_IMAGE_WIDTH,
     height: DEFAULT_OG_IMAGE_HEIGHT,
-    alt: `${siteName} — Bienes raíces en San Cristóbal, Táchira`,
+    alt: `${siteName} — Inmuebles en San Cristóbal, Táchira`,
     type: 'image/jpeg',
   };
 }
@@ -94,10 +119,9 @@ function resolveCanonicalUrl(path: string): string {
 export function buildRootMetadata(settings: BrokerSettings | null): Metadata {
   const siteUrl = getSiteUrl();
   const siteName = resolveSiteName(settings);
-  const advisorBrand = settings?.advisorName?.trim()
-    ? settings.advisorName.trim().split(/\s+/).slice(0, 2).join(' ')
-    : siteName;
+  const advisorBrand = resolveAdvisorShortName(settings) ?? siteName;
   const homeTitle = `Compra y Venta de Propiedades en San Cristóbal, Táchira, Venezuela | ${advisorBrand}`;
+  const socialTitle = `${advisorBrand} · Bienes Raíces en San Cristóbal, Táchira`;
   const description = resolveSiteDescription(settings);
   const ogImage = getDefaultOgImage(siteName);
   const isProd = process.env.NODE_ENV === 'production';
@@ -143,13 +167,13 @@ export function buildRootMetadata(settings: BrokerSettings | null): Metadata {
       locale: 'es_VE',
       url: siteUrl,
       siteName,
-      title: homeTitle,
+      title: socialTitle,
       description,
       images: [ogImage],
     },
     twitter: {
       card: 'summary_large_image',
-      title: homeTitle,
+      title: socialTitle,
       description,
       images: [
         {
@@ -203,10 +227,15 @@ export function buildPageMetadata({
   const defaultImage = getDefaultOgImage(siteName);
   const customImage =
     imageUrl && isWhatsAppFriendlyImageUrl(imageUrl)
-      ? {
-          url: resolvePublicMediaUrl(imageUrl),
-          alt: imageAlt || `${title} — ${siteName}`,
-        }
+      ? (() => {
+          const resolved = resolvePublicMediaUrl(imageUrl);
+          return {
+            url: resolved,
+            secureUrl: resolved,
+            type: /\.png(?:[?#].*)?$/i.test(resolved) ? 'image/png' : 'image/jpeg',
+            alt: imageAlt || `${title} — ${siteName}`,
+          };
+        })()
       : null;
 
   const images = customImage ? [customImage, defaultImage] : [defaultImage];
@@ -297,6 +326,8 @@ export function buildPropertyMetadata(
       ? [
           {
             url: publicCover,
+            secureUrl: publicCover,
+            type: /\.png(?:[?#].*)?$/i.test(publicCover) ? 'image/png' : 'image/jpeg',
             alt: `${heading}${location ? ` en ${location}` : ''} — ${siteName}`,
           },
           defaultImage,
