@@ -39,7 +39,7 @@ export function createImageVariantsHandler(storageRoot: string) {
         await sharp(source, { failOn: 'none' })
           .rotate()
           .resize({ width, withoutEnlargement: true })
-          .webp({ quality: 72 })
+          .webp({ quality: 90 })
           .toFile(tmp);
         await fs.rename(tmp, target);
       })().finally(() => inFlight.delete(target));

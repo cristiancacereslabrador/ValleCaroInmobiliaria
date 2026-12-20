@@ -380,7 +380,7 @@ export class StoryCardService {
       create: { width, height, channels: 4, background: bgRgb },
     })
       .composite(composites)
-      .jpeg({ quality: 86, progressive: true, mozjpeg: true })
+      .jpeg({ quality: 92, progressive: true, mozjpeg: true, chromaSubsampling: '4:4:4' })
       .toBuffer();
 
     const slugBase = slugify(sanitizeText(property.title || TYPE_LABELS[property.type] || 'propiedad')).slice(

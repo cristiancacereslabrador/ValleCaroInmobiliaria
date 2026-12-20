@@ -97,36 +97,24 @@ export function resolveMediaUrl(url: string): string {
   return `${getMediaBaseUrl()}${url.startsWith('/') ? url : `/${url}`}`;
 }
 
-/** Anchos que genera la API en `/media/w/<ancho>/properties/...` (image-variants.handler.ts). */
+/** Anchos historicos de variantes (se mantiene el tipo por compatibilidad). */
 export type ImageWidth = 320 | 640 | 1080 | 1600;
 
-const LOCAL_RESIZABLE_PHOTO = /^\/media\/(properties\/[^/]+\/[^/]+\.(?:jpe?g|png|webp))$/i;
-const REMOTE_RESIZABLE_PHOTO = /^(https?:\/\/[^/]+)\/(properties\/[^/]+\/[^/]+\.(?:jpe?g|png|webp))$/i;
-
 /**
- * URL de una version reducida (WebP) de una foto de propiedad, tanto si se
- * sirve desde la API local (`/media/w/<ancho>/...`) como desde Cloudflare R2
- * (`https://.../variants/<ancho>/properties/...webp`). Para cualquier otra URL
- * devuelve la original.
+ * Devuelve la URL de la foto en su calidad original (JPG/PNG estandar ya
+ * optimizado al subir), evitando las variantes WebP recomprimidas que
+ * degradaban la nitidez en catalogo y galeria.
  */
-export function resolveImageUrl(url: string, width: ImageWidth): string {
-  const localMatch = LOCAL_RESIZABLE_PHOTO.exec(url);
-  if (localMatch) {
-    return `${getMediaBaseUrl()}/media/w/${width}/${localMatch[1]}`;
-  }
-  const remoteMatch = REMOTE_RESIZABLE_PHOTO.exec(url);
-  if (remoteMatch) {
-    return `${remoteMatch[1]}/variants/${width}/${remoteMatch[2]}.webp`;
-  }
+export function resolveImageUrl(url: string, _width: ImageWidth): string {
   return resolveMediaUrl(url);
 }
 
-/** `srcset` con varias variantes para que el navegador elija segun pantalla. */
-export function imageSrcSet(url: string, widths: ImageWidth[]): string | undefined {
-  if (!LOCAL_RESIZABLE_PHOTO.test(url) && !REMOTE_RESIZABLE_PHOTO.test(url)) {
-    return undefined;
-  }
-  return widths.map((width) => `${resolveImageUrl(url, width)} ${width}w`).join(', ');
+/**
+ * Desactiva el `srcset` de variantes WebP de baja calidad para servir siempre
+ * la foto nitida original desde R2/CDN.
+ */
+export function imageSrcSet(_url: string, _widths: ImageWidth[]): string | undefined {
+  return undefined;
 }
 
 export function getGoogleMapsApiKey(): string {

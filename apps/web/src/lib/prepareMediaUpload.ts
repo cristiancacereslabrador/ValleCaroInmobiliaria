@@ -1,6 +1,6 @@
-const MAX_EDGE = 1920;
-const JPEG_QUALITY = 0.82;
-const COMPRESS_IF_OVER_BYTES = 900_000;
+const MAX_EDGE = 2048;
+const JPEG_QUALITY = 0.9;
+const COMPRESS_IF_OVER_BYTES = 1_800_000;
 
 function baseName(file: File): string {
   const raw = (file.name || 'foto').replace(/\.[^.]+$/, '');
@@ -78,6 +78,8 @@ export async function prepareMediaFile(file: File): Promise<File> {
       bitmap.close();
       return normalized;
     }
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
     context.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
 

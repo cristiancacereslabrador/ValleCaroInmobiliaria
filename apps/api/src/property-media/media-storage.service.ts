@@ -5,8 +5,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DeleteObjectsCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-import sharp = require('sharp');
 import { IMAGE_VARIANT_WIDTHS } from './image-variants.handler';
 
 const EXTENSION_CONTENT_TYPES: Record<string, string> = {
@@ -226,50 +224,7 @@ export class MediaStorageService {
       );
     }
 
-    if (RESIZABLE_IMAGE_EXTENSIONS.has(extension)) {
-      await this.uploadWebpVariantsToR2(r2, key, file);
-    }
-
     return `${r2.publicUrl}/${key}`;
-  }
-
-  private async uploadWebpVariantsToR2(
-    r2: R2Config,
-    originalKey: string,
-    file: { buffer?: Buffer; path?: string },
-  ): Promise<void> {
-    const source = file.buffer ?? (file.path ? await fs.readFile(file.path) : null);
-    if (!source || source.length === 0) {
-      return;
-    }
-
-    await Promise.all(
-      IMAGE_VARIANT_WIDTHS.map(async (width) => {
-        try {
-          const webpBuffer = await sharp(source, { failOn: 'none' })
-            .rotate()
-            .resize({ width, withoutEnlargement: true })
-            .webp({ quality: 72 })
-            .toBuffer();
-
-          await r2.client.send(
-            new PutObjectCommand({
-              Bucket: r2.bucket,
-              Key: `variants/${width}/${originalKey}.webp`,
-              Body: webpBuffer,
-              ContentType: 'image/webp',
-              CacheControl: IMMUTABLE_CACHE_CONTROL,
-            }),
-          );
-        } catch (error) {
-          this.logger.warn(
-            `No se pudo generar variante WebP (${width}w) para ${originalKey}: ${
-              (error as Error).message
-            }`,
-          );
-        }
-      }),
-    );
   }
 
   private async deleteFromR2(r2: R2Config, key: string): Promise<void> {

@@ -26,7 +26,7 @@ export async function convertHeicToJpeg(buffer: Buffer): Promise<Buffer> {
   const output = await convertHeic({
     buffer,
     format: 'JPEG',
-    quality: 0.86,
+    quality: 0.92,
   });
 
   return Buffer.isBuffer(output) ? output : Buffer.from(output);
