@@ -427,11 +427,13 @@ function SiteChromeInner({
               </p>
             </div>
           </div>
-          <p className="site-footer-legal">
-            {settings?.footerLegal || FALLBACK_PORTAL_LEGAL}
-          </p>
-          <div className="site-footer-credit">
-            <DeveloperCredit />
+          <div className="site-footer-bottom">
+            <p className="site-footer-legal">
+              {settings?.footerLegal || FALLBACK_PORTAL_LEGAL}
+            </p>
+            <div className="site-footer-credit">
+              <DeveloperCredit />
+            </div>
           </div>
         </footer>
       )}
