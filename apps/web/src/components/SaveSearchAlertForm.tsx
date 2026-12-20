@@ -4,20 +4,14 @@ import { useState } from 'react';
 import { createSavedSearchAlert } from '../lib/api/savedSearchAlerts';
 import { ApiError } from '../lib/api/client';
 import type { PropertyFilters } from '../lib/api/types';
+import { useAppUi } from './AppUiProvider';
 
 interface SaveSearchAlertFormProps {
   filters: PropertyFilters;
 }
 
-/**
- * tasks.md 6.1: formulario para guardar la busqueda actual (los filtros ya
- * aplicados en `PropertyFiltersBar`) junto con un email, desde la propia
- * pagina de listado (spec.md, Requirement "Guardar una busqueda con alerta
- * por email"). Sin cuenta ni login: solo pide el email y reutiliza
- * `filters` tal cual, ya que su shape coincide 1:1 con `QueryPropertiesDto`
- * (ver apps/api/.../saved-search-alerts/dto/create-saved-search-alert.dto.ts).
- */
 export function SaveSearchAlertForm({ filters }: SaveSearchAlertFormProps) {
+  const { showToast } = useAppUi();
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +26,7 @@ export function SaveSearchAlertForm({ filters }: SaveSearchAlertFormProps) {
       await createSavedSearchAlert(email, filters);
       setSuccess(true);
       setEmail('');
+      showToast('Revisa tu correo para confirmar la alerta.');
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -47,11 +42,11 @@ export function SaveSearchAlertForm({ filters }: SaveSearchAlertFormProps) {
     return (
       <div className="section save-search-alert">
         <div className="alert alert-info">
-          Revisa tu email para confirmar la alerta. No empezará a avisarte hasta que confirmes
-          desde el enlace que te hemos enviado.
+          Revisa tu email para confirmar la alerta. Empezará a avisarte en cuanto confirmes el
+          enlace recibido.
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => setSuccess(false)}>
-          Guardar otra alerta
+          Crear otra alerta
         </button>
       </div>
     );
@@ -59,10 +54,9 @@ export function SaveSearchAlertForm({ filters }: SaveSearchAlertFormProps) {
 
   return (
     <div className="section save-search-alert">
-      <h2>Avísame de nuevas propiedades como esta</h2>
-      <p className="spinner-text">
-        Guarda esta búsqueda con los filtros que tienes aplicados ahora mismo. Te avisaremos por
-        email cuando aparezca una propiedad nueva que coincida, o si cambia de precio.
+      <p className="spinner-text" style={{ marginTop: 0 }}>
+        Guarda tu búsqueda actual con los filtros activos y te avisamos por correo cuando entre un
+        inmueble nuevo o baje de precio.
       </p>
       <form className="save-search-alert-form" onSubmit={handleSubmit}>
         <div className="field">
@@ -71,7 +65,7 @@ export function SaveSearchAlertForm({ filters }: SaveSearchAlertFormProps) {
             id="alert-email"
             type="email"
             required
-            placeholder="tu@email.com"
+            placeholder="tu@correo.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
@@ -81,7 +75,7 @@ export function SaveSearchAlertForm({ filters }: SaveSearchAlertFormProps) {
             Acciones
           </span>
           <div className="filters-bar-actions-row">
-            <button type="submit" className="btn" disabled={isSubmitting}>
+            <button type="submit" className="btn btn-obsidian" disabled={isSubmitting}>
               {isSubmitting ? 'Guardando…' : 'Crear alerta'}
             </button>
           </div>

@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AdminGuard } from '../../../components/AdminGuard';
 import { listAdminLeads, updateLeadStatus } from '../../../lib/api/leads';
 import type { LeadOrigin, LeadStatus, PropertyLead } from '../../../lib/api/types';
 import { ApiError } from '../../../lib/api/client';
-import { propertyTypeLabel } from '../../../lib/format';
+import { buildWhatsAppLink, propertyTypeLabel } from '../../../lib/format';
+import { useAppUi } from '../../../components/AppUiProvider';
+import { IconWhatsApp } from '../../../components/Icons';
 
 const STATUS_OPTIONS: LeadStatus[] = ['nuevo', 'contactado', 'visita', 'cerrado'];
 
@@ -33,7 +35,9 @@ export default function AdminLeadsPage() {
 }
 
 function LeadsInbox() {
+  const { showToast } = useAppUi();
   const [leads, setLeads] = useState<PropertyLead[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'all' | LeadStatus>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,10 +60,24 @@ function LeadsInbox() {
     };
   }, []);
 
+  const counts = useMemo(() => {
+    const map: Record<string, number> = { all: leads.length };
+    for (const status of STATUS_OPTIONS) {
+      map[status] = leads.filter((l) => l.status === status).length;
+    }
+    return map;
+  }, [leads]);
+
+  const filteredLeads = useMemo(
+    () => (statusFilter === 'all' ? leads : leads.filter((lead) => lead.status === statusFilter)),
+    [leads, statusFilter],
+  );
+
   async function handleStatusChange(id: string, status: LeadStatus) {
     try {
       const updated = await updateLeadStatus(id, status);
       setLeads((prev) => prev.map((lead) => (lead.id === id ? { ...lead, ...updated } : lead)));
+      showToast(`Estado actualizado a "${status}".`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo actualizar el estado.');
     }
@@ -68,15 +86,49 @@ function LeadsInbox() {
   return (
     <main className="page">
       <div className="page-header">
-        <h1>Solicitudes</h1>
+        <div>
+          <p className="eyebrow" style={{ marginBottom: '0.2rem' }}>
+            Bandeja comercial
+          </p>
+          <h1>Solicitudes de clientes</h1>
+        </div>
       </div>
+
+      {!isLoading && leads.length > 0 && (
+        <div className="admin-filter-tabs" role="tablist" aria-label="Filtrar solicitudes por estado">
+          <button
+            type="button"
+            className={`quick-chip${statusFilter === 'all' ? ' is-active' : ''}`}
+            onClick={() => setStatusFilter('all')}
+          >
+            Todas ({counts.all})
+          </button>
+          {STATUS_OPTIONS.map((status) => (
+            <button
+              key={status}
+              type="button"
+              className={`quick-chip${statusFilter === status ? ' is-active' : ''}`}
+              onClick={() => setStatusFilter(status)}
+            >
+              {status.charAt(0).toUpperCase() + status.slice(1)} ({counts[status] ?? 0})
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && <div className="alert alert-error">{error}</div>}
 
       {isLoading ? (
-        <p className="spinner-text">Cargando mensajes…</p>
-      ) : leads.length === 0 ? (
-        <div className="empty-state">Todavía no hay mensajes de interesados.</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div className="skeleton" style={{ height: '76px' }} />
+          <div className="skeleton" style={{ height: '76px' }} />
+        </div>
+      ) : filteredLeads.length === 0 ? (
+        <div className="empty-state">
+          {leads.length === 0
+            ? 'Todavía no hay mensajes de interesados.'
+            : 'No hay solicitudes en este estado.'}
+        </div>
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -92,11 +144,22 @@ function LeadsInbox() {
               </tr>
             </thead>
             <tbody>
-              {leads.map((lead) => {
+              {filteredLeads.map((lead) => {
                 const propertyLabel =
                   lead.property?.title?.trim() ||
                   (lead.property ? propertyTypeLabel(lead.property.type) : null);
                 const contact = [lead.email, lead.phone].filter(Boolean).join(' · ') || '—';
+                const phoneDigits = lead.phone?.replace(/\D/g, '') ?? '';
+                const waReplyHref =
+                  phoneDigits.length >= 7
+                    ? buildWhatsAppLink(
+                        phoneDigits,
+                        `Hola ${lead.name}, recibí tu solicitud${
+                          propertyLabel ? ` sobre "${propertyLabel}"` : ''
+                        }. ¿Cómo puedo ayudarte?`,
+                      )
+                    : null;
+
                 return (
                   <tr key={lead.id}>
                     <td data-label="Fecha">{new Date(lead.createdAt).toLocaleString('es-VE')}</td>
@@ -105,14 +168,18 @@ function LeadsInbox() {
                         {ORIGIN_LABELS[lead.origin] ?? lead.origin}
                       </span>
                       {lead.intent && (
-                        <span className="lead-intent">{INTENT_LABELS[lead.intent] ?? lead.intent}</span>
+                        <span className="lead-intent">
+                          {INTENT_LABELS[lead.intent] ?? lead.intent}
+                        </span>
                       )}
                     </td>
                     <td data-label="Estado">
                       <select
                         className={`lead-status lead-status-${lead.status}`}
                         value={lead.status}
-                        onChange={(event) => handleStatusChange(lead.id, event.target.value as LeadStatus)}
+                        onChange={(event) =>
+                          handleStatusChange(lead.id, event.target.value as LeadStatus)
+                        }
                         aria-label={`Estado de ${lead.name}`}
                       >
                         {STATUS_OPTIONS.map((status) => (
@@ -135,7 +202,20 @@ function LeadsInbox() {
                       )}
                     </td>
                     <td className="admin-cell-title">{lead.name}</td>
-                    <td data-label="Contacto">{contact}</td>
+                    <td data-label="Contacto">
+                      <div>{contact}</div>
+                      {waReplyHref && (
+                        <a
+                          href={waReplyHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="lead-wa-reply"
+                        >
+                          <IconWhatsApp size={13} />
+                          Responder WA
+                        </a>
+                      )}
+                    </td>
                     <td data-label="Mensaje">{lead.message}</td>
                   </tr>
                 );

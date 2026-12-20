@@ -10,25 +10,21 @@ import {
 import { ApiError } from '../../../lib/api/client';
 import { PropertyCard } from '../../../components/PropertyCard';
 import { rememberSavedPropertyList } from '../../../lib/savedListsStorage';
+import { useAppUi } from '../../../components/AppUiProvider';
+import { buildWhatsAppLink, formatListingPrice, propertyTypeLabel } from '../../../lib/format';
+import { IconShare, IconWhatsApp } from '../../../components/Icons';
 
-/**
- * Página de gestión de una lista de propiedades guardadas (tasks.md 3.2),
- * accesible con el `managementToken` guardado en `localStorage` del
- * navegador que creó la lista (design.md - Decision 1). Permite ver y quitar
- * propiedades, y copiar el enlace de solo lectura para compartir
- * (spec.md, Requirement "Consultar una lista en modo gestión").
- */
 export default function ManageSavedPropertyListPage({
   params,
 }: {
   params: { managementToken: string };
 }) {
+  const { showToast, whatsappDigits, businessName } = useAppUi();
   const [list, setList] = useState<SavedPropertyListManagementView | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState('');
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,8 +35,6 @@ export default function ManageSavedPropertyListPage({
       .then((data) => {
         if (cancelled) return;
         setList(data);
-        // Recuerda/actualiza la referencia local (por si se llego aqui desde
-        // un enlace guardado fuera de este navegador, o tras limpiar cache).
         rememberSavedPropertyList({
           id: data.id,
           name: data.name,
@@ -79,6 +73,7 @@ export default function ManageSavedPropertyListPage({
     try {
       await removePropertyFromSavedList(list.managementToken, propertyId);
       setList({ ...list, properties: list.properties.filter((p) => p.id !== propertyId) });
+      showToast('Propiedad quitada de la lista.');
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : 'No se pudo quitar la propiedad de la lista.',
@@ -91,19 +86,17 @@ export default function ManageSavedPropertyListPage({
   async function handleCopyShareLink() {
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      showToast('Enlace de lista copiado.');
     } catch {
-      // Clipboard no disponible (navegador antiguo, sin permiso, http sin
-      // TLS, etc.): el usuario puede seleccionar y copiar el enlace a mano
-      // desde el input de solo lectura.
+      showToast('No se pudo copiar el enlace.', 'error');
     }
   }
 
   if (isLoading) {
     return (
       <main className="page">
-        <p className="spinner-text">Cargando lista…</p>
+        <div className="skeleton" style={{ height: '2.5rem', width: '40%', marginBottom: '1.5rem' }} />
+        <div className="skeleton" style={{ height: '140px', borderRadius: '16px' }} />
       </main>
     );
   }
@@ -111,31 +104,62 @@ export default function ManageSavedPropertyListPage({
   if (error || !list) {
     return (
       <main className="page">
-        <div className="alert alert-error">{error ?? 'Lista no encontrada.'}</div>
-        <Link href="/" className="btn btn-secondary">
-          Volver al catálogo
-        </Link>
+        <div className="status-center-card">
+          <p className="eyebrow">Lista no disponible</p>
+          <h1>{error ?? 'Lista no encontrada.'}</h1>
+          <div className="status-center-actions">
+            <Link href="/" className="btn btn-obsidian">
+              Volver al catálogo
+            </Link>
+          </div>
+        </div>
       </main>
     );
   }
 
+  const advisorWhatsAppMessage = [
+    `Hola ${businessName}, quiero consultar por mi lista "${list.name}" (${list.properties.length} propiedades):`,
+    ...list.properties.map(
+      (p, i) =>
+        `${i + 1}. ${p.title?.trim() || propertyTypeLabel(p.type)} (${formatListingPrice(p.price, p.operationType)})`,
+    ),
+    shareUrl ? `Ver lista: ${shareUrl}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const shareFamilyWhatsApp = `https://wa.me/?text=${encodeURIComponent(
+    `Mira esta selección de propiedades "${list.name}": ${shareUrl}`,
+  )}`;
+
   return (
-    <main className="page">
+    <main className="page page-editorial">
       <div className="saved-list-header">
         <div>
+          <p className="eyebrow">Selección privada</p>
           <h1>{list.name}</h1>
           <p className="spinner-text">
             {list.properties.length}{' '}
             {list.properties.length === 1 ? 'propiedad guardada' : 'propiedades guardadas'}
           </p>
         </div>
+        {whatsappDigits && list.properties.length > 0 && (
+          <a
+            href={buildWhatsAppLink(whatsappDigits, advisorWhatsAppMessage)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-whatsapp"
+          >
+            <IconWhatsApp size={17} />
+            Consultar estas {list.properties.length} opciones por WhatsApp
+          </a>
+        )}
       </div>
 
       <div className="section">
-        <h2>Compartir esta lista</h2>
-        <p className="spinner-text">
-          Cualquiera con este enlace puede ver las propiedades de la lista, sin poder
-          modificarla.
+        <h2>Compartir esta selección</h2>
+        <p className="spinner-text" style={{ marginTop: 0 }}>
+          Envía este enlace de solo lectura a tu pareja o familia para revisar las opciones juntos.
         </p>
         <div className="share-link-box">
           <input
@@ -145,22 +169,41 @@ export default function ManageSavedPropertyListPage({
             onFocus={(event) => event.target.select()}
           />
           <button type="button" className="btn btn-secondary" onClick={handleCopyShareLink}>
-            {copied ? 'Copiado ✓' : 'Copiar enlace'}
+            <IconShare size={15} />
+            Copiar enlace
           </button>
+          {shareUrl && (
+            <a
+              href={shareFamilyWhatsApp}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-obsidian"
+            >
+              <IconWhatsApp size={15} />
+              Enviar por WhatsApp
+            </a>
+          )}
         </div>
       </div>
 
       {list.properties.length === 0 ? (
-        <div className="empty-state">Todavía no has añadido propiedades a esta lista.</div>
+        <div className="empty-state">
+          Todavía no has añadido propiedades a esta lista.
+          <div style={{ marginTop: '1rem' }}>
+            <Link href="/" className="btn btn-obsidian">
+              Explorar catálogo
+            </Link>
+          </div>
+        </div>
       ) : (
         <div className="property-grid">
           {list.properties.map((property) => (
             <div key={property.id}>
               <PropertyCard property={property} />
-              <div className="saved-list-item-remove">
+              <div className="saved-list-item-remove" style={{ marginTop: '0.55rem' }}>
                 <button
                   type="button"
-                  className="btn btn-danger"
+                  className="btn btn-secondary btn-block"
                   disabled={removingId === property.id}
                   onClick={() => handleRemove(property.id)}
                 >

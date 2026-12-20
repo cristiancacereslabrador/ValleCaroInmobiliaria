@@ -75,13 +75,12 @@ export default async function SeoCategoryLandingPage({
         dangerouslySetInnerHTML={{ __html: safeJsonLd(collectionJsonLd) }}
       />
       <main className="page seo-landing-page">
-        <p className="breadcrumb">
-          <Link href="/">Catálogo</Link>
-          <span> / </span>
-          <span>{landing.shortLabel}</span>
-        </p>
-
-        <header className="seo-landing-header">
+        <header className="seo-landing-banner">
+          <p className="breadcrumb">
+            <Link href="/">Catálogo</Link>
+            <span> / </span>
+            <span>{landing.shortLabel}</span>
+          </p>
           <p className="eyebrow">{landing.eyebrow}</p>
           <h1>{landing.h1}</h1>
           <p className="page-subtitle">{landing.intro}</p>
@@ -112,7 +111,7 @@ export default async function SeoCategoryLandingPage({
                 : 'Otras propiedades destacadas en San Cristóbal y Táchira'}
             </h2>
             {isFallback && (
-              <p className="page-subtitle">
+              <p className="page-subtitle" style={{ marginTop: '0.35rem' }}>
                 En este momento estamos actualizando captaciones en esta categoría. Escríbenos por
                 WhatsApp para opciones privadas o revisa estas propiedades disponibles:
               </p>
@@ -133,6 +132,7 @@ export default async function SeoCategoryLandingPage({
         </section>
 
         <section className="seo-guide-card">
+          <p className="eyebrow">Guía local</p>
           <h2>{landing.localGuideTitle}</h2>
           <p>{landing.localGuideBody}</p>
           <div className="seo-zones-list" aria-label="Zonas de cobertura">
@@ -151,7 +151,7 @@ export default async function SeoCategoryLandingPage({
         <section className="seo-directory">
           <p className="eyebrow">Más búsquedas inmobiliarias</p>
           <h2>Otras categorías en San Cristóbal, Táchira y Venezuela</h2>
-          <div className="seo-category-grid">
+          <div className="seo-category-grid" style={{ marginTop: '1rem' }}>
             {relatedLandings.map((item) => (
               <Link
                 key={item.slug}

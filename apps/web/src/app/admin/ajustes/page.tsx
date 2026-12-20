@@ -18,6 +18,7 @@ import {
   DEFAULT_PRIMARY_COLOR,
   DEFAULT_SECONDARY_COLOR,
 } from '../../../lib/branding';
+import { useAppUi } from '../../../components/AppUiProvider';
 
 function toHexColor(value: string, fallback: string): string {
   return /^#[0-9a-fA-F]{6}$/.test(value.trim()) ? value.trim() : fallback;
@@ -32,6 +33,7 @@ export default function AdminSettingsPage() {
 }
 
 function BrokerSettingsForm() {
+  const { showToast } = useAppUi();
   const [settings, setSettings] = useState<BrokerSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -96,6 +98,7 @@ function BrokerSettingsForm() {
       const saved = await updateBrokerSettings(payload);
       setSettings(saved);
       setSuccess('Ajustes guardados.');
+      showToast('Ajustes del portal guardados.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudieron guardar los ajustes.');
     } finally {
@@ -110,7 +113,9 @@ function BrokerSettingsForm() {
     try {
       const saved = kind === 'logo' ? await uploadBrokerLogo(file) : await uploadBrokerPhoto(file);
       setSettings(saved);
-      setSuccess(kind === 'logo' ? 'Logo actualizado.' : 'Foto actualizada.');
+      const msg = kind === 'logo' ? 'Logo actualizado.' : 'Foto actualizada.';
+      setSuccess(msg);
+      showToast(msg);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo subir el archivo.');
     }
@@ -119,7 +124,8 @@ function BrokerSettingsForm() {
   if (isLoading) {
     return (
       <main className="page">
-        <p className="spinner-text">Cargando ajustes…</p>
+        <div className="skeleton" style={{ height: '3rem', width: '40%', marginBottom: '1.5rem' }} />
+        <div className="skeleton" style={{ height: '260px', borderRadius: '16px' }} />
       </main>
     );
   }
@@ -135,13 +141,23 @@ function BrokerSettingsForm() {
   return (
     <main className="page">
       <div className="page-header">
-        <h1>Ajustes del sitio</h1>
+        <div>
+          <p className="eyebrow" style={{ marginBottom: '0.2rem' }}>
+            Personalización del portal
+          </p>
+          <h1>Ajustes del sitio</h1>
+        </div>
       </div>
-      <div className="section">
-        {error && <div className="alert alert-error">{error}</div>}
-        {success && <div className="alert alert-info">{success}</div>}
 
-        <form onSubmit={handleSubmit}>
+      {error && <div className="alert alert-error">{error}</div>}
+      {success && <div className="alert alert-info">{success}</div>}
+
+      <form onSubmit={handleSubmit}>
+        <div className="form-section-card">
+          <div className="form-section-head">
+            <span className="form-section-num">1</span>
+            <h2>Identidad y marca</h2>
+          </div>
           <div className="form-grid">
             <div className="field">
               <label htmlFor="businessName">Nombre del portal</label>
@@ -153,8 +169,7 @@ function BrokerSettingsForm() {
                 required
               />
               <span className="field-hint">
-                Evita la palabra «inmobiliaria» si trabajas bajo una franquicia. Ejemplo: «Portal de
-                captaciones» o tu nombre.
+                Evita la palabra «inmobiliaria» si trabajas bajo una franquicia.
               </span>
             </div>
             <div className="field">
@@ -185,6 +200,24 @@ function BrokerSettingsForm() {
                 onChange={(event) => setField('advisorTitle', event.target.value)}
               />
             </div>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <label htmlFor="footerLegal">Texto legal del pie</label>
+              <input
+                id="footerLegal"
+                type="text"
+                value={settings.footerLegal ?? ''}
+                onChange={(event) => setField('footerLegal', event.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="form-section-card">
+          <div className="form-section-head">
+            <span className="form-section-num">2</span>
+            <h2>Contacto, oficina y redes</h2>
+          </div>
+          <div className="form-grid">
             <div className="field">
               <label htmlFor="whatsapp">WhatsApp</label>
               <input
@@ -223,6 +256,24 @@ function BrokerSettingsForm() {
               />
             </div>
             <div className="field">
+              <label htmlFor="coverageText">Zona de cobertura</label>
+              <input
+                id="coverageText"
+                type="text"
+                value={settings.coverageText ?? ''}
+                onChange={(event) => setField('coverageText', event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="businessHours">Horario</label>
+              <input
+                id="businessHours"
+                type="text"
+                value={settings.businessHours ?? ''}
+                onChange={(event) => setField('businessHours', event.target.value)}
+              />
+            </div>
+            <div className="field">
               <label htmlFor="instagram">Instagram</label>
               <input
                 id="instagram"
@@ -249,18 +300,27 @@ function BrokerSettingsForm() {
                 onChange={(event) => setField('tiktok', event.target.value)}
               />
             </div>
+          </div>
+        </div>
+
+        <div className="form-section-card">
+          <div className="form-section-head">
+            <span className="form-section-num">3</span>
+            <h2>Paleta de colores y mapa</h2>
+          </div>
+          <div className="form-grid">
             <div className="field" style={{ gridColumn: '1 / -1' }}>
-              <label>Colores de la marca</label>
-              <p className="page-subtitle">
-                La paleta principal es fucsia con morado. También hay variaciones y el verde o el
-                dorado. Se cambian aquí, sin tocar código.
+              <label>Paletas predefinidas</label>
+              <p className="spinner-text" style={{ margin: '0.2rem 0 0.5rem' }}>
+                La paleta recomendada es Dorado y negro. Puedes cambiar los colores en cualquier
+                momento sin tocar código.
               </p>
               <div className="color-presets">
                 {COLOR_PRESETS.map((preset) => (
                   <button
                     key={preset.id}
                     type="button"
-                    className={`color-preset${preset.id === 'fucsia' ? ' is-principal' : ''}`}
+                    className={`color-preset${preset.id === 'c21' ? ' is-principal' : ''}`}
                     onClick={() => {
                       setField('primaryColor', preset.primary);
                       setField('secondaryColor', preset.secondary);
@@ -340,38 +400,20 @@ function BrokerSettingsForm() {
                 onChange={(event) => setField('mapZoom', Number(event.target.value))}
               />
             </div>
-            <div className="field">
-              <label htmlFor="coverageText">Zona de cobertura</label>
-              <input
-                id="coverageText"
-                type="text"
-                value={settings.coverageText ?? ''}
-                onChange={(event) => setField('coverageText', event.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="businessHours">Horario</label>
-              <input
-                id="businessHours"
-                type="text"
-                value={settings.businessHours ?? ''}
-                onChange={(event) => setField('businessHours', event.target.value)}
-              />
-            </div>
+          </div>
+        </div>
+
+        <div className="form-section-card">
+          <div className="form-section-head">
+            <span className="form-section-num">4</span>
+            <h2>Nosotros y testimonios</h2>
+          </div>
+          <div className="form-grid">
             <div className="field" style={{ gridColumn: '1 / -1' }}>
-              <label htmlFor="footerLegal">Texto legal del pie</label>
-              <input
-                id="footerLegal"
-                type="text"
-                value={settings.footerLegal ?? ''}
-                onChange={(event) => setField('footerLegal', event.target.value)}
-              />
-            </div>
-            <div className="field" style={{ gridColumn: '1 / -1' }}>
-              <label htmlFor="aboutText">Texto de Nosotros</label>
+              <label htmlFor="aboutText">Texto de presentación</label>
               <textarea
                 id="aboutText"
-                rows={6}
+                rows={5}
                 value={settings.aboutText ?? ''}
                 onChange={(event) => setField('aboutText', event.target.value)}
               />
@@ -383,15 +425,18 @@ function BrokerSettingsForm() {
           </div>
 
           <div className="form-actions">
-            <button type="submit" className="btn" disabled={isSaving}>
-              {isSaving ? 'Guardando…' : 'Guardar ajustes'}
+            <button type="submit" className="btn btn-obsidian" disabled={isSaving}>
+              {isSaving ? 'Guardando…' : 'Guardar todos los ajustes'}
             </button>
           </div>
-        </form>
-      </div>
+        </div>
+      </form>
 
-      <div className="section">
-        <h2>Logo y foto</h2>
+      <div className="form-section-card">
+        <div className="form-section-head">
+          <span className="form-section-num">5</span>
+          <h2>Logo y foto del asesor</h2>
+        </div>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="logo-file">Logo</label>
@@ -443,25 +488,25 @@ function TestimonialsFields({
 
   return (
     <div className="field" style={{ gridColumn: '1 / -1' }}>
-      <label>Testimonios (Nosotros)</label>
+      <label>Testimonios (Portada y Nosotros)</label>
       <div className="testimonial-editor">
         {items.map((item, index) => (
           <div key={index} className="testimonial-editor-row">
             <input
               type="text"
-              placeholder="Cita"
+              placeholder="Cita del cliente"
               value={item.quote}
               onChange={(event) => update(index, 'quote', event.target.value)}
             />
             <input
               type="text"
-              placeholder="Autor"
+              placeholder="Nombre"
               value={item.author}
               onChange={(event) => update(index, 'author', event.target.value)}
             />
             <input
               type="text"
-              placeholder="Zona"
+              placeholder="Urbanización / Zona"
               value={item.place ?? ''}
               onChange={(event) => update(index, 'place', event.target.value)}
             />

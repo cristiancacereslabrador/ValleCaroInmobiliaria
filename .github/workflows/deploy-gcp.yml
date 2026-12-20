@@ -52,4 +52,4 @@ jobs:
             --zone="${ZONE}" \
             --tunnel-through-iap \
             --quiet \
-            --command="bash /tmp/vm-deploy.sh"
+            --command="DEPLOY_BRANCH='${{ github.ref_name }}' bash /tmp/vm-deploy.sh"

@@ -9,9 +9,9 @@ interface PriceTrendSectionProps {
   propertyId: string;
 }
 
-const CHART_WIDTH = 600;
-const CHART_HEIGHT = 200;
-const CHART_PADDING = { top: 16, right: 16, bottom: 28, left: 16 };
+const CHART_WIDTH = 620;
+const CHART_HEIGHT = 210;
+const CHART_PADDING = { top: 24, right: 24, bottom: 30, left: 24 };
 
 function monthLabel(month: string): string {
   const [year, monthNumber] = month.split('-');
@@ -19,12 +19,6 @@ function monthLabel(month: string): string {
   return date.toLocaleDateString('es-ES', { month: 'short', year: '2-digit' });
 }
 
-/**
- * Grafico de linea minimo en SVG puro (sin libreria externa: el proyecto no
- * tiene ninguna instalada y no merece la pena añadir una dependencia para un
- * unico grafico de evolucion mensual). Escala ambos ejes linealmente entre
- * el minimo y el maximo de la serie.
- */
 function PriceTrendChart({ series }: { series: MonthlyPricePoint[] }) {
   const values = series.map((point) => point.averagePricePerM2);
   const minValue = Math.min(...values);
@@ -33,48 +27,103 @@ function PriceTrendChart({ series }: { series: MonthlyPricePoint[] }) {
 
   const plotWidth = CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
   const plotHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
+  const baselineY = CHART_PADDING.top + plotHeight;
 
   const points = series.map((point, index) => {
     const x =
-      CHART_PADDING.left + (series.length === 1 ? plotWidth / 2 : (index / (series.length - 1)) * plotWidth);
+      CHART_PADDING.left +
+      (series.length === 1 ? plotWidth / 2 : (index / (series.length - 1)) * plotWidth);
     const y =
-      CHART_PADDING.top + plotHeight - ((point.averagePricePerM2 - minValue) / valueRange) * plotHeight;
+      CHART_PADDING.top +
+      plotHeight -
+      ((point.averagePricePerM2 - minValue) / valueRange) * plotHeight;
     return { x, y, point };
   });
 
-  const linePath = points.map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'}${x},${y}`).join(' ');
+  const linePath = points
+    .map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'}${x},${y}`)
+    .join(' ');
+  const areaPath =
+    points.length > 1
+      ? `${linePath} L${points[points.length - 1].x},${baselineY} L${points[0].x},${baselineY} Z`
+      : '';
 
   return (
-    <svg
-      viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-      role="img"
-      aria-label="Evolución del precio medio por metro cuadrado en la zona"
-      style={{ width: '100%', height: 'auto' }}
-    >
-      <path d={linePath} fill="none" stroke="var(--color-accent, #2563eb)" strokeWidth={2} />
-      {points.map(({ x, y, point }) => (
-        <g key={point.month}>
-          <circle cx={x} cy={y} r={3.5} fill="var(--color-accent, #2563eb)" />
-          <text x={x} y={CHART_HEIGHT - 8} fontSize={10} textAnchor="middle" fill="var(--color-text-muted)">
-            {monthLabel(point.month)}
-          </text>
-        </g>
-      ))}
-    </svg>
+    <div className="price-trend-chart-wrap">
+      <svg
+        viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+        role="img"
+        aria-label="Evolución del precio medio por metro cuadrado en la zona"
+        style={{ width: '100%', height: 'auto', display: 'block' }}
+      >
+        <defs>
+          <linearGradient id="editorialGoldArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#beaf87" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#beaf87" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {[0, 0.5, 1].map((ratio) => {
+          const y = CHART_PADDING.top + plotHeight * ratio;
+          return (
+            <line
+              key={ratio}
+              x1={CHART_PADDING.left}
+              y1={y}
+              x2={CHART_WIDTH - CHART_PADDING.right}
+              y2={y}
+              stroke="rgba(17, 17, 16, 0.08)"
+              strokeDasharray="4 4"
+            />
+          );
+        })}
+
+        {areaPath && <path d={areaPath} fill="url(#editorialGoldArea)" />}
+        <path
+          d={linePath}
+          fill="none"
+          stroke="var(--color-accent, #7a6845)"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {points.map(({ x, y, point }) => (
+          <g key={point.month}>
+            <circle
+              cx={x}
+              cy={y}
+              r={4.5}
+              fill="#ffffff"
+              stroke="var(--color-obsidian, #111110)"
+              strokeWidth={2}
+            />
+            <text
+              x={x}
+              y={y - 10}
+              fontSize={10}
+              fontWeight={600}
+              textAnchor="middle"
+              fill="#5c5850"
+            >
+              {formatPrice(point.averagePricePerM2)}
+            </text>
+            <text
+              x={x}
+              y={CHART_HEIGHT - 8}
+              fontSize={10.5}
+              textAnchor="middle"
+              fill="#5c5850"
+            >
+              {monthLabel(point.month)}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
   );
 }
 
-/**
- * Seccion "Evolución de precio en la zona" de la ficha de propiedad
- * (price-trends spec, Requirement "Visualizacion de la evolucion de precio
- * en la ficha de propiedad" - tasks.md 7.1): grafico de la serie mensual de
- * precio medio por m² en la zona (ciudad + codigo postal) de la propiedad.
- *
- * Scenario "Ficha sin tendencia de zona disponible": tanto si la propiedad
- * no tiene ciudad/codigo postal como si la zona no alcanza el umbral minimo
- * de datos, la seccion se muestra igualmente indicando que no hay datos de
- * tendencia disponibles.
- */
 export function PriceTrendSection({ propertyId }: PriceTrendSectionProps) {
   const [result, setResult] = useState<PriceTrendResult | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -99,11 +148,28 @@ export function PriceTrendSection({ propertyId }: PriceTrendSectionProps) {
     };
   }, [propertyId]);
 
+  let deltaPct: number | null = null;
+  if (result?.available && result.series.length >= 2) {
+    const first = result.series[0].averagePricePerM2;
+    const last = result.series[result.series.length - 1].averagePricePerM2;
+    if (first > 0) {
+      deltaPct = ((last - first) / first) * 100;
+    }
+  }
+
   return (
     <div className="section">
-      <h2>Evolución de precio en la zona</h2>
+      <div className="price-trend-head">
+        <h2>Evolución de precio en la zona</h2>
+        {deltaPct !== null && (
+          <span className={`price-trend-delta${deltaPct >= 0 ? ' is-up' : ''}`}>
+            {deltaPct >= 0 ? '+' : ''}
+            {deltaPct.toFixed(1)}% período
+          </span>
+        )}
+      </div>
 
-      {isLoading && <p className="spinner-text">Cargando tendencia de precio…</p>}
+      {isLoading && <div className="skeleton" style={{ height: '180px' }} />}
 
       {!isLoading && result?.available && (
         <>
@@ -112,7 +178,7 @@ export function PriceTrendSection({ propertyId }: PriceTrendSectionProps) {
             {result.series.map((point) => (
               <div className="spec-item" key={point.month}>
                 <dt>{monthLabel(point.month)}</dt>
-                <dd>{formatPrice(point.averagePricePerM2)}/m²</dd>
+                <dd className="price-trend-value">{formatPrice(point.averagePricePerM2)}/m²</dd>
               </div>
             ))}
           </dl>
@@ -120,10 +186,10 @@ export function PriceTrendSection({ propertyId }: PriceTrendSectionProps) {
       )}
 
       {!isLoading && result && !result.available && (
-        <p className="alert alert-info">
+        <p className="soft-empty-notice">
           {result.reason === 'no-zone'
-            ? 'Esta propiedad no tiene ciudad y zona postal registrados, así que no se puede calcular la tendencia de su zona.'
-            : 'Todavía no hay datos suficientes para mostrar una tendencia fiable en esta zona.'}
+            ? 'Esta propiedad no tiene ciudad y zona postal registradas para calcular la tendencia de su zona.'
+            : 'Todavía no hay suficientes registros mensuales para graficar una tendencia fiable en esta zona.'}
         </p>
       )}
     </div>

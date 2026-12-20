@@ -8,19 +8,16 @@ import {
 } from '../../../../lib/api/savedPropertyLists';
 import { ApiError } from '../../../../lib/api/client';
 import { PropertyCard } from '../../../../components/PropertyCard';
+import { useAppUi } from '../../../../components/AppUiProvider';
+import { buildWhatsAppLink, formatListingPrice, propertyTypeLabel } from '../../../../lib/format';
+import { IconWhatsApp } from '../../../../components/Icons';
 
-/**
- * Página pública de solo lectura de una lista compartida (tasks.md 3.2,
- * spec.md - Requirement "Consultar una lista compartida en modo solo
- * lectura"): accesible por cualquiera con el `shareToken`, sin exponer el
- * `managementToken` ni permitir modificar la lista desde aquí (no hay
- * botones de quitar propiedad, a diferencia de la página de gestión).
- */
 export default function SharedSavedPropertyListPage({
   params,
 }: {
   params: { shareToken: string };
 }) {
+  const { whatsappDigits, businessName } = useAppUi();
   const [list, setList] = useState<SavedPropertyListPublicView | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +52,11 @@ export default function SharedSavedPropertyListPage({
   if (isLoading) {
     return (
       <main className="page">
-        <p className="spinner-text">Cargando lista…</p>
+        <div className="skeleton" style={{ height: '2.5rem', width: '40%', marginBottom: '1.5rem' }} />
+        <div className="property-grid">
+          <div className="skeleton" style={{ height: '320px', borderRadius: '16px' }} />
+          <div className="skeleton" style={{ height: '320px', borderRadius: '16px' }} />
+        </div>
       </main>
     );
   }
@@ -63,25 +64,49 @@ export default function SharedSavedPropertyListPage({
   if (error || !list) {
     return (
       <main className="page">
-        <div className="alert alert-error">{error ?? 'Lista no encontrada.'}</div>
-        <Link href="/" className="btn btn-secondary">
-          Ir al catálogo
-        </Link>
+        <div className="status-center-card">
+          <p className="eyebrow">Selección compartida</p>
+          <h1>{error ?? 'Lista no encontrada.'}</h1>
+          <div className="status-center-actions">
+            <Link href="/" className="btn btn-obsidian">
+              Ir al catálogo
+            </Link>
+          </div>
+        </div>
       </main>
     );
   }
 
+  const advisorWhatsAppMessage = [
+    `Hola ${businessName}, vi esta selección compartida "${list.name}" y quiero consultar:`,
+    ...list.properties.map(
+      (p, i) =>
+        `${i + 1}. ${p.title?.trim() || propertyTypeLabel(p.type)} (${formatListingPrice(p.price, p.operationType)})`,
+    ),
+  ].join('\n');
+
   return (
-    <main className="page">
+    <main className="page page-editorial">
       <div className="saved-list-header">
         <div>
+          <p className="eyebrow">Selección compartida</p>
           <h1>{list.name}</h1>
           <p className="spinner-text">
             {list.properties.length}{' '}
-            {list.properties.length === 1 ? 'propiedad' : 'propiedades'} · lista compartida de
-            solo lectura
+            {list.properties.length === 1 ? 'propiedad' : 'propiedades'} · lista de solo lectura
           </p>
         </div>
+        {whatsappDigits && list.properties.length > 0 && (
+          <a
+            href={buildWhatsAppLink(whatsappDigits, advisorWhatsAppMessage)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-whatsapp"
+          >
+            <IconWhatsApp size={17} />
+            Consultar por WhatsApp
+          </a>
+        )}
       </div>
 
       {list.properties.length === 0 ? (

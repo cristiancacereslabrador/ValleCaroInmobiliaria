@@ -6,7 +6,13 @@ import { useRouter } from 'next/navigation';
 import { deleteProperty, getProperty, recordPropertyView } from '../../../lib/api/properties';
 import { getMe } from '../../../lib/api/auth';
 import { getBrokerSettings } from '../../../lib/api/brokerSettings';
-import { ListingStatus, MediaType, type BrokerSettings, type Property, type PropertyMedia } from '../../../lib/api/types';
+import {
+  ListingStatus,
+  MediaType,
+  type BrokerSettings,
+  type Property,
+  type PropertyMedia,
+} from '../../../lib/api/types';
 import { ApiError } from '../../../lib/api/client';
 import {
   formatListingPrice,
@@ -21,6 +27,7 @@ import {
   propertyTypeLabel,
 } from '../../../lib/format';
 import { imageSrcSet, resolveImageUrl, resolveMediaUrl } from '../../../lib/config';
+import { FALLBACK_PORTAL_NAME } from '../../../lib/branding';
 import { PropertyMap } from '../../../components/PropertyMap';
 import { MediaUploader } from '../../../components/MediaUploader';
 import { MediaGallery } from '../../../components/MediaGallery';
@@ -34,12 +41,26 @@ import { WhatsAppCta } from '../../../components/WhatsAppCta';
 import { PhotoCarousel } from '../../../components/PhotoCarousel';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { StoryCardModal } from '../../../components/StoryCardModal';
+import { useAppUi } from '../../../components/AppUiProvider';
 import { buildPropertyPath } from '../../../lib/propertyUrl';
+import {
+  IconArea,
+  IconBath,
+  IconBed,
+  IconBuilding,
+  IconCalendar,
+  IconCar,
+  IconCheck,
+  IconCompare,
+  IconLand,
+  IconPhotoStack,
+  IconPin,
+  IconPlay,
+  IconShare,
+  IconSpark,
+  IconWhatsApp,
+} from '../../../components/Icons';
 
-/**
- * Orden del carrusel: portada, luego los videos (para que se vean pronto) y
- * despues el resto de fotos por posicion.
- */
 function orderGallery(media: PropertyMedia[]): PropertyMedia[] {
   const byPosition = (a: PropertyMedia, b: PropertyMedia) => a.position - b.position;
   const photos = media.filter((item) => item.type === MediaType.PHOTO).sort(byPosition);
@@ -59,6 +80,7 @@ export function PropertyDetailClient({
   initialSettings?: BrokerSettings | null;
 }) {
   const router = useRouter();
+  const { showToast, isCompared, toggleCompare } = useAppUi();
   const [property, setProperty] = useState<Property | null>(initialProperty);
   const [media, setMedia] = useState<PropertyMedia[]>(initialProperty?.media ?? []);
   const [settings, setSettings] = useState<BrokerSettings | null>(initialSettings);
@@ -72,7 +94,6 @@ export function PropertyDetailClient({
   const [pageUrl, setPageUrl] = useState('');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
-  const [shareCopied, setShareCopied] = useState(false);
   const [lightboxPaused, setLightboxPaused] = useState(false);
   const filmstripRef = useRef<HTMLDivElement>(null);
 
@@ -138,7 +159,10 @@ export function PropertyDetailClient({
 
   useEffect(() => {
     if (lightboxIndex === null || galleryPhotoCount < 2 || lightboxPaused || lightboxIsVideo) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
       return;
     }
     const timer = window.setInterval(() => {
@@ -174,8 +198,6 @@ export function PropertyDetailClient({
   }, [lightboxIndex]);
 
   useEffect(() => {
-    // Solo se mueve la tira en horizontal: `scrollIntoView` desplazaba tambien
-    // la pagina y, con el carrusel automatico, la devolvia arriba cada 5 s.
     const strip = filmstripRef.current;
     const active = strip?.querySelector<HTMLElement>('.is-on');
     if (!strip || !active) return;
@@ -202,8 +224,16 @@ export function PropertyDetailClient({
 
   if (isLoading) {
     return (
-      <main className="page">
-        <p className="spinner-text">Cargando propiedad…</p>
+      <main className="page page-detail">
+        <div className="skeleton" style={{ height: '420px', borderRadius: '20px', marginBottom: '2rem' }} />
+        <div className="detail-layout">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+            <div className="skeleton" style={{ height: '2.5rem', width: '72%' }} />
+            <div className="skeleton" style={{ height: '1.1rem', width: '44%' }} />
+            <div className="skeleton" style={{ height: '7rem', width: '100%' }} />
+          </div>
+          <div className="skeleton" style={{ height: '340px', borderRadius: '20px' }} />
+        </div>
       </main>
     );
   }
@@ -211,10 +241,15 @@ export function PropertyDetailClient({
   if (error || !property) {
     return (
       <main className="page">
-        <div className="alert alert-error">{error ?? 'La propiedad solicitada no existe.'}</div>
-        <Link href="/" className="btn btn-secondary">
-          Volver al catálogo
-        </Link>
+        <div className="status-center-card">
+          <p className="eyebrow">Ficha no disponible</p>
+          <h1>{error ?? 'La propiedad solicitada no existe.'}</h1>
+          <div className="status-center-actions">
+            <Link href="/" className="btn btn-obsidian">
+              Volver al catálogo
+            </Link>
+          </div>
+        </div>
       </main>
     );
   }
@@ -223,6 +258,8 @@ export function PropertyDetailClient({
   const location = formatPropertyLocation(property);
   const whatsapp = settings?.whatsapp?.trim() || '';
   const galleryPhotos = galleryItems;
+  const bentoTiles = galleryPhotos.slice(0, 5);
+  const bentoCountClass = `count-${Math.min(bentoTiles.length, 5)}`;
   const isPublished = property.listingStatus === ListingStatus.PUBLISHED;
   const shareUrl =
     typeof window !== 'undefined'
@@ -231,6 +268,15 @@ export function PropertyDetailClient({
   const whatsappText = `Hola, me interesa ${heading}${shareUrl ? ` (${shareUrl})` : ''}`;
   const pricePerM2 = formatPricePerM2(property.price, property.surfaceM2);
   const listingPrice = formatListingPrice(property.price, property.operationType);
+  const compared = isCompared(property.id);
+
+  const advisorName = settings?.advisorName?.trim() || settings?.businessName?.trim() || FALLBACK_PORTAL_NAME;
+  const advisorTitle = settings?.advisorTitle?.trim() || 'Asesora Inmobiliaria · San Cristóbal';
+  const advisorInitials = advisorName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
 
   async function handleShare() {
     const url = shareUrl || pageUrl || window.location.href;
@@ -240,78 +286,173 @@ export function PropertyDetailClient({
         return;
       }
       await navigator.clipboard.writeText(url);
-      setShareCopied(true);
-      window.setTimeout(() => setShareCopied(false), 2000);
+      showToast('Enlace de la propiedad copiado.');
     } catch {
-      await navigator.clipboard.writeText(url);
-      setShareCopied(true);
-      window.setTimeout(() => setShareCopied(false), 2000);
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Enlace de la propiedad copiado.');
+      } catch {
+        showToast('No se pudo copiar el enlace.', 'error');
+      }
     }
   }
+
   const activeAmenities = PROPERTY_AMENITY_FIELDS.filter(({ key }) => property[key] === true);
   const coreSpecs = [
-    { label: 'Construcción', value: property.surfaceM2 ? formatSurface(property.surfaceM2) : null },
-    { label: 'Terreno', value: property.landSurfaceM2 ? formatSurface(property.landSurfaceM2) : null },
-    { label: 'Habitaciones', value: property.bedrooms !== null ? formatNullableNumber(property.bedrooms) : null },
-    { label: 'Baños', value: property.bathrooms !== null ? formatNullableNumber(property.bathrooms) : null },
-    { label: 'Puestos', value: property.parkingSpaces !== null ? formatNullableNumber(property.parkingSpaces) : null },
-    { label: 'Nivel', value: property.floor !== null ? formatNullableNumber(property.floor) : null },
-    { label: 'Año', value: property.constructionYear !== null ? formatNullableNumber(property.constructionYear) : null },
-    { label: 'Estado', value: property.status ? formatNullableText(property.status) : null },
+    {
+      label: 'Construcción',
+      value: property.surfaceM2 ? formatSurface(property.surfaceM2) : null,
+      icon: <IconArea size={17} />,
+    },
+    {
+      label: 'Terreno',
+      value: property.landSurfaceM2 ? formatSurface(property.landSurfaceM2) : null,
+      icon: <IconLand size={17} />,
+    },
+    {
+      label: 'Habitaciones',
+      value: property.bedrooms !== null ? formatNullableNumber(property.bedrooms) : null,
+      icon: <IconBed size={17} />,
+    },
+    {
+      label: 'Baños',
+      value: property.bathrooms !== null ? formatNullableNumber(property.bathrooms) : null,
+      icon: <IconBath size={17} />,
+    },
+    {
+      label: 'Estacionamiento',
+      value: property.parkingSpaces !== null ? formatNullableNumber(property.parkingSpaces) : null,
+      icon: <IconCar size={17} />,
+    },
+    {
+      label: 'Nivel',
+      value: property.floor !== null ? formatNullableNumber(property.floor) : null,
+      icon: <IconBuilding size={17} />,
+    },
+    {
+      label: 'Año',
+      value: property.constructionYear !== null ? formatNullableNumber(property.constructionYear) : null,
+      icon: <IconCalendar size={17} />,
+    },
+    {
+      label: 'Estado',
+      value: property.status ? formatNullableText(property.status) : null,
+      icon: <IconSpark size={17} />,
+    },
   ].filter((item) => item.value);
 
   return (
     <main className="page page-detail">
       {galleryPhotos.length > 0 && (
-        <div className="detail-gallery">
-          <PhotoCarousel
-            variant="hero"
-            images={galleryPhotos.map((item, i) =>
-              item.type === MediaType.VIDEO
-                ? {
-                    src: resolveMediaUrl(item.url),
-                    videoSrc: resolveMediaUrl(item.url),
-                    alt: `${heading}, video`,
-                  }
-                : {
-                    src: resolveImageUrl(item.url, 1080),
-                    srcSet: imageSrcSet(item.url, [640, 1080, 1600]),
-                    alt: `${heading}, foto ${i + 1}`,
-                  },
-            )}
-            sizes="100vw"
-            index={photoIndex}
-            onIndexChange={setPhotoIndex}
-            paused={lightboxIndex !== null}
-            onOpen={setLightboxIndex}
-          />
-          {galleryPhotos.length > 1 && (
-            <div className="photo-filmstrip" ref={filmstripRef} aria-hidden="true">
-              {galleryPhotos.map((item, i) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={[i === photoIndex ? 'is-on' : '', item.type === MediaType.VIDEO ? 'is-video' : '']
-                    .filter(Boolean)
-                    .join(' ') || undefined}
-                  onClick={() => setPhotoIndex(i)}
-                >
-                  {item.type === MediaType.VIDEO ? (
-                    <video src={`${resolveMediaUrl(item.url)}#t=0.5`} muted playsInline preload="metadata" />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={resolveImageUrl(item.url, 320)}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
+        <>
+          {/* Mosaico Bento Editorial en Escritorio */}
+          <div className={`detail-bento ${bentoCountClass}`}>
+            {bentoTiles.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                className="detail-bento-tile"
+                aria-label={`Ver ${item.type === MediaType.VIDEO ? 'video' : `foto ${idx + 1}`} en grande`}
+                onClick={() => setLightboxIndex(idx)}
+              >
+                {item.type === MediaType.VIDEO ? (
+                  <>
+                    <video
+                      src={`${resolveMediaUrl(item.url)}#t=0.5`}
+                      muted
+                      playsInline
+                      preload="metadata"
                     />
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+                    <span className="detail-bento-video-badge" aria-hidden="true">
+                      <span>
+                        <IconPlay size={22} />
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={resolveImageUrl(item.url, idx === 0 ? 1600 : 640)}
+                    srcSet={imageSrcSet(item.url, idx === 0 ? [640, 1080, 1600] : [320, 640, 1080])}
+                    sizes={idx === 0 ? '(max-width: 900px) 100vw, 55vw' : '25vw'}
+                    alt={`${heading}, foto ${idx + 1}`}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                  />
+                )}
+              </button>
+            ))}
+
+            {galleryPhotos.length > 1 && (
+              <button
+                type="button"
+                className="detail-bento-all-btn"
+                onClick={() => setLightboxIndex(0)}
+              >
+                <IconPhotoStack size={16} />
+                Ver las {galleryPhotos.length} fotos y videos
+              </button>
+            )}
+          </div>
+
+          {/* Carrusel táctil nativo en móvil */}
+          <div className="detail-mobile-carousel">
+            <PhotoCarousel
+              variant="hero"
+              images={galleryPhotos.map((item, i) =>
+                item.type === MediaType.VIDEO
+                  ? {
+                      src: resolveMediaUrl(item.url),
+                      videoSrc: resolveMediaUrl(item.url),
+                      alt: `${heading}, video`,
+                    }
+                  : {
+                      src: resolveImageUrl(item.url, 1080),
+                      srcSet: imageSrcSet(item.url, [640, 1080, 1600]),
+                      alt: `${heading}, foto ${i + 1}`,
+                    },
+              )}
+              sizes="100vw"
+              index={photoIndex}
+              onIndexChange={setPhotoIndex}
+              paused={lightboxIndex !== null}
+              onOpen={setLightboxIndex}
+            />
+            {galleryPhotos.length > 1 && (
+              <div className="photo-filmstrip" ref={filmstripRef} aria-hidden="true">
+                {galleryPhotos.map((item, i) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={
+                      [i === photoIndex ? 'is-on' : '', item.type === MediaType.VIDEO ? 'is-video' : '']
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    onClick={() => setPhotoIndex(i)}
+                  >
+                    {item.type === MediaType.VIDEO ? (
+                      <video
+                        src={`${resolveMediaUrl(item.url)}#t=0.5`}
+                        muted
+                        playsInline
+                        preload="metadata"
+                      />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={resolveImageUrl(item.url, 320)}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       {lightboxIndex !== null && galleryPhotos[lightboxIndex] && (
@@ -326,7 +467,12 @@ export function PropertyDetailClient({
           onMouseEnter={() => setLightboxPaused(true)}
           onMouseLeave={() => setLightboxPaused(false)}
         >
-          <button type="button" className="lightbox-close" onClick={() => setLightboxIndex(null)} aria-label="Cerrar">
+          <button
+            type="button"
+            className="lightbox-close"
+            onClick={() => setLightboxIndex(null)}
+            aria-label="Cerrar"
+          >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path
                 d="M6 6l12 12M18 6L6 18"
@@ -410,12 +556,28 @@ export function PropertyDetailClient({
             <span>{propertyTypeLabel(property.type)}</span>
           </p>
           <p className="eyebrow">
-            {propertyTypeLabel(property.type)} · {operationTypeLabel(property.operationType)}
+            {propertyTypeLabel(property.type)} en {operationTypeLabel(property.operationType)}
             {isStaff ? ` · ${listingStatusLabel(property.listingStatus)}` : ''}
           </p>
           <h1>{heading}</h1>
-          {location && <p className="detail-location">{location}</p>}
+          {location && (
+            <p className="property-card-location" style={{ marginTop: '0.45rem', fontSize: '0.94rem' }}>
+              <IconPin size={15} />
+              <span>{location}</span>
+            </p>
+          )}
           {property.address && <p className="detail-address">{property.address}</p>}
+
+          {/* Índice rápido de secciones */}
+          <nav className="detail-quick-nav" aria-label="Secciones de la propiedad">
+            <a href="#detalles">Detalles</a>
+            {activeAmenities.length > 0 && <a href="#servicios">Servicios</a>}
+            <a href="#ubicacion">Ubicación</a>
+            <a href="#entorno">Entorno</a>
+            <a href="#tendencia">Mercado</a>
+            <a href="#contacto-ficha">Consultar</a>
+          </nav>
+
           {isStaff && (
             <div className="detail-admin-bar">
               <button type="button" className="btn" onClick={() => setStoryOpen(true)}>
@@ -425,92 +587,161 @@ export function PropertyDetailClient({
                 Editar
               </Link>
               <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
-                Eliminar propiedad
+                Eliminar
               </button>
             </div>
           )}
 
           {coreSpecs.length > 0 && (
-            <dl className="spec-highlights">
+            <dl className="spec-highlights" id="detalles">
               {coreSpecs.map((item) => (
                 <div key={item.label} className="spec-highlight">
-                  <dt>{item.label}</dt>
-                  <dd>{item.value}</dd>
+                  <span className="spec-highlight-icon">{item.icon}</span>
+                  <div>
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
+                  </div>
                 </div>
               ))}
             </dl>
           )}
 
           {property.description && (
-            <div className="section section-flush">
-              <h2>La propiedad</h2>
+            <div className="section">
+              <h2>Descripción de la propiedad</h2>
               <p className="property-description">{property.description}</p>
             </div>
           )}
 
-          {activeAmenities.length > 0 && (
-            <div className="section section-flush">
-              <h2>Comodidades</h2>
+          {(activeAmenities.length > 0 || property.hasElevator === true) && (
+            <div className="section" id="servicios">
+              <h2>Servicios y comodidades</h2>
               <ul className="amenity-chips">
                 {activeAmenities.map(({ key, label }) => (
-                  <li key={key}>{label}</li>
+                  <li key={key}>
+                    <IconCheck size={14} />
+                    {label}
+                  </li>
                 ))}
-                {property.hasElevator === true && <li>Ascensor</li>}
+                {property.hasElevator === true && (
+                  <li>
+                    <IconCheck size={14} />
+                    Ascensor
+                  </li>
+                )}
               </ul>
             </div>
           )}
 
-          <PropertyMap latitude={property.latitude} longitude={property.longitude} />
+          <div id="ubicacion">
+            <PropertyMap latitude={property.latitude} longitude={property.longitude} />
+          </div>
 
           {isStaff ? (
             <div className="section">
               <h2>Fotos y videos</h2>
-              <MediaUploader propertyId={property.id} onUploaded={(item) => setMedia((prev) => [...prev, item])} />
+              <MediaUploader
+                propertyId={property.id}
+                onUploaded={(item) => setMedia((prev) => [...prev, item])}
+              />
               <MediaGallery propertyId={property.id} media={media} onChange={setMedia} />
             </div>
           ) : null}
 
-          <PropertyTours propertyId={property.id} media={media} onChange={setMedia} canManage={isStaff} />
-          <NearbyServicesSection propertyId={property.id} />
-          <PriceTrendSection propertyId={property.id} />
+          <PropertyTours
+            propertyId={property.id}
+            media={media}
+            onChange={setMedia}
+            canManage={isStaff}
+          />
+          <div id="entorno">
+            <NearbyServicesSection propertyId={property.id} />
+          </div>
+          <div id="tendencia">
+            <PriceTrendSection propertyId={property.id} />
+          </div>
           <SimilarPropertiesSection propertyId={property.id} />
         </div>
 
-        <aside className="detail-inquiry">
-          <p className="property-card-price">{listingPrice}</p>
-          {pricePerM2 && <p className="inquiry-note">{pricePerM2}</p>}
-          <p className="inquiry-note">
-            {operationTypeLabel(property.operationType)} · {propertyTypeLabel(property.type)}
-          </p>
+        <aside className="detail-inquiry" id="contacto-ficha">
+          <div className="detail-inquiry-price-head">
+            <p className="property-card-price">{listingPrice}</p>
+            {pricePerM2 && <span className="property-card-unit">{pricePerM2}</span>}
+          </div>
+
+          <div className="advisor-mini-card">
+            {settings?.photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={resolveMediaUrl(settings.photoUrl)}
+                alt={advisorName}
+                className="advisor-mini-avatar"
+              />
+            ) : (
+              <span className="advisor-mini-monogram" aria-hidden="true">
+                {advisorInitials || 'LV'}
+              </span>
+            )}
+            <div>
+              <p className="advisor-mini-name">{advisorName}</p>
+              <p className="advisor-mini-role">{advisorTitle}</p>
+            </div>
+          </div>
+
+          {isPublished && whatsapp && (
+            <WhatsAppCta
+              className="btn btn-whatsapp btn-block"
+              digits={whatsapp}
+              message={whatsappText}
+              propertyId={property.id}
+            >
+              <IconWhatsApp size={18} />
+              Escribir por WhatsApp
+            </WhatsAppCta>
+          )}
+
           <div className="detail-actions">
             <SaveToListButton propertyId={property.id} />
             <button type="button" className="btn btn-secondary" onClick={handleShare}>
-              {shareCopied ? 'Enlace copiado' : 'Compartir'}
+              <IconShare size={15} />
+              Compartir
+            </button>
+            <button
+              type="button"
+              className={`btn ${compared ? 'btn-obsidian' : 'btn-secondary'}`}
+              style={{ gridColumn: '1 / -1' }}
+              onClick={() => toggleCompare(property)}
+            >
+              <IconCompare size={15} />
+              {compared ? 'En comparador' : 'Añadir al comparador'}
             </button>
             {isStaff && (
               <>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ gridColumn: '1 / -1' }}
+                  onClick={() => setStoryOpen(true)}
+                >
+                  Estado / Story 9:16
+                </button>
                 <Link href={`/admin/propiedades/${property.id}/editar`} className="btn btn-secondary">
                   Editar
                 </Link>
-                <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => setConfirmDelete(true)}
+                >
                   Eliminar
                 </button>
               </>
             )}
           </div>
+
           {isPublished && (
             <>
-              {whatsapp && (
-                <WhatsAppCta
-                  className="btn btn-block"
-                  digits={whatsapp}
-                  message={whatsappText}
-                  propertyId={property.id}
-                >
-                  WhatsApp con el asesor
-                </WhatsAppCta>
-              )}
-              <h2>Pide una visita</h2>
+              <h2 style={{ margin: '1rem 0 0.35rem', fontSize: '1.35rem' }}>Agendar una visita</h2>
               <LeadForm propertyId={property.id} />
             </>
           )}
@@ -520,18 +751,25 @@ export function PropertyDetailClient({
       {isPublished && whatsapp && (
         <div className="detail-mobile-cta">
           <div>
-            <strong>{listingPrice}</strong>
+            <strong style={{ fontFamily: 'var(--font-serif)', fontSize: '1.35rem' }}>
+              {listingPrice}
+            </strong>
             {pricePerM2 && <span>{pricePerM2}</span>}
           </div>
-          <WhatsAppCta className="btn" digits={whatsapp} message={whatsappText} propertyId={property.id}>
+          <WhatsAppCta
+            className="btn btn-whatsapp"
+            digits={whatsapp}
+            message={whatsappText}
+            propertyId={property.id}
+          >
+            <IconWhatsApp size={18} />
             WhatsApp
           </WhatsAppCta>
         </div>
       )}
-      <StoryCardModal
-        property={storyOpen ? property : null}
-        onClose={() => setStoryOpen(false)}
-      />
+
+      <StoryCardModal property={storyOpen ? property : null} onClose={() => setStoryOpen(false)} />
+
       <ConfirmDialog
         open={confirmDelete}
         title="¿Eliminar esta propiedad?"

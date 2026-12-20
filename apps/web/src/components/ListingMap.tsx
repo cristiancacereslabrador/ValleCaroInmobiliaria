@@ -1,12 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { GoogleMap, InfoWindow, Marker, Polygon, Polyline } from '@react-google-maps/api';
 import { getGoogleMapsApiKey, resolveImageUrl } from '../lib/config';
 import { useGoogleMapsLoader } from '../lib/googleMaps';
 import { MapPlaceholder, MapUnavailableNotice } from './MapStatusNotice';
 import type { AreaVertex, Property } from '../lib/api/types';
-import { formatPrice, propertyTypeLabel } from '../lib/format';
+import {
+  formatListingPrice,
+  formatSurface,
+  propertyTypeLabel,
+} from '../lib/format';
+import { buildPropertyPath } from '../lib/propertyUrl';
 import { SAN_CRISTOBAL_CENTER, SAN_CRISTOBAL_ZOOM } from '../lib/geo';
 
 interface GeolocatedProperty extends Property {
@@ -18,19 +24,38 @@ function isGeolocated(property: Property): property is GeolocatedProperty {
   return property.latitude !== null && property.longitude !== null;
 }
 
-// Centro por defecto (San Cristóbal, Táchira) cuando no hay propiedades
-// geolocalizadas. El broker puede sustituirlo vía BrokerSettings.
 const DEFAULT_CENTER = SAN_CRISTOBAL_CENTER;
 const DEFAULT_ZOOM = SAN_CRISTOBAL_ZOOM;
 
 const POLYGON_OPTIONS: google.maps.PolygonOptions = {
-  fillColor: '#2563eb',
-  fillOpacity: 0.15,
-  strokeColor: '#2563eb',
+  fillColor: '#beaf87',
+  fillOpacity: 0.22,
+  strokeColor: '#7a6845',
   strokeWeight: 2,
   clickable: false,
   editable: false,
 };
+
+const EDITORIAL_MAP_STYLES: google.maps.MapTypeStyle[] = [
+  { elementType: 'geometry', stylers: [{ color: '#f5f2eb' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#4c4942' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#f8f6f1' }] },
+  { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#dfe8da' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
+  { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#f0ece2' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#e5dcc8' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#d4e2ea' }] },
+];
+
+function shortPriceLabel(price: string | number | null | undefined): string {
+  if (price === null || price === undefined) return '•';
+  const n = typeof price === 'string' ? Number(price) : price;
+  if (Number.isNaN(n)) return '•';
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `$${Math.round(n / 1_000)}k`;
+  return `$${Math.round(n)}`;
+}
 
 interface ListingMapProps {
   properties: Property[];
@@ -38,27 +63,20 @@ interface ListingMapProps {
   onAreaChange: (area: AreaVertex[] | undefined) => void;
   defaultCenter?: { lat: number; lng: number };
   defaultZoom?: number;
+  highlightedId?: string | null;
+  onSelectProperty?: (id: string | null) => void;
 }
 
-/**
- * Mapa del listado (tasks.md 9.2, 5.1-5.3): marcadores de las propiedades
- * geolocalizadas del resultado filtrado (property-geolocation spec,
- * Requirement "Visualizacion de multiples propiedades en mapa") mas la
- * herramienta de dibujo de poligono (Drawing Library) para la busqueda por
- * area (property-geolocation spec, Requirement "Busqueda de propiedades por
- * area dibujada en el mapa"). El mapa se mantiene montado aunque el listado
- * no tenga propiedades geolocalizadas, porque tambien es la unica forma de
- * dibujar/limpiar el area de busqueda.
- */
 export function ListingMap({
   properties,
   area,
   onAreaChange,
   defaultCenter = DEFAULT_CENTER,
   defaultZoom = DEFAULT_ZOOM,
+  highlightedId = null,
+  onSelectProperty,
 }: ListingMapProps) {
   const geolocated = useMemo(() => properties.filter(isGeolocated), [properties]);
-
   const apiKey = getGoogleMapsApiKey();
 
   if (!apiKey) {
@@ -78,6 +96,8 @@ export function ListingMap({
         onAreaChange={onAreaChange}
         defaultCenter={defaultCenter}
         defaultZoom={defaultZoom}
+        highlightedId={highlightedId}
+        onSelectProperty={onSelectProperty}
       />
     </div>
   );
@@ -90,6 +110,8 @@ function ListingMapLoaded({
   onAreaChange,
   defaultCenter,
   defaultZoom,
+  highlightedId,
+  onSelectProperty,
 }: {
   properties: GeolocatedProperty[];
   apiKey: string;
@@ -97,6 +119,8 @@ function ListingMapLoaded({
   onAreaChange: (area: AreaVertex[] | undefined) => void;
   defaultCenter: { lat: number; lng: number };
   defaultZoom: number;
+  highlightedId: string | null;
+  onSelectProperty?: (id: string | null) => void;
 }) {
   const { isLoaded, hasError } = useGoogleMapsLoader(apiKey);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -116,9 +140,6 @@ function ListingMapLoaded({
     [properties],
   );
 
-  // tasks.md 5.3: si el area se limpia desde fuera (p. ej. "Limpiar filtros"
-  // en PropertyFiltersBar), el poligono dibujado sobre el mapa debe
-  // desaparecer tambien.
   useEffect(() => {
     if (area === undefined) {
       setDraftPath([]);
@@ -128,9 +149,7 @@ function ListingMapLoaded({
 
   const completePolygon = useCallback(
     (vertices: AreaVertex[]) => {
-      if (vertices.length < 3) {
-        return;
-      }
+      if (vertices.length < 3) return;
       setIsDrawing(false);
       setDraftPath([]);
       onAreaChange(vertices);
@@ -140,9 +159,7 @@ function ListingMapLoaded({
 
   const handleMapClick = useCallback(
     (event: google.maps.MapMouseEvent) => {
-      if (!isDrawing || !event.latLng) {
-        return;
-      }
+      if (!isDrawing || !event.latLng) return;
       const point: AreaVertex = { lat: event.latLng.lat(), lng: event.latLng.lng() };
       setDraftPath((current) => [...current, point]);
     },
@@ -151,9 +168,7 @@ function ListingMapLoaded({
 
   const handleMapDblClick = useCallback(
     (event: google.maps.MapMouseEvent) => {
-      if (!isDrawing) {
-        return;
-      }
+      if (!isDrawing) return;
       event.stop();
       completePolygon(draftPath);
     },
@@ -193,7 +208,7 @@ function ListingMapLoaded({
           }}
           disabled={isDrawing}
         >
-          Dibujar área de búsqueda
+          Dibujar área
         </button>
         <button
           type="button"
@@ -205,15 +220,15 @@ function ListingMapLoaded({
         </button>
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-ghost"
           onClick={handleClearArea}
           disabled={!area && !isDrawing && draftPath.length === 0}
         >
-          Limpiar área
+          Limpiar
         </button>
         {isDrawing && (
           <span className="map-drawing-hint">
-            Haz clic en el mapa para marcar vértices. Con 3 o más puntos, presiona Cerrar área o haz doble clic.
+            Haz clic en el mapa para marcar 3+ vértices y pulsa Cerrar área.
           </span>
         )}
       </div>
@@ -225,39 +240,84 @@ function ListingMapLoaded({
         onLoad={onMapLoad}
         onClick={handleMapClick}
         onDblClick={handleMapDblClick}
-        options={{ disableDoubleClickZoom: isDrawing }}
+        options={{
+          disableDoubleClickZoom: isDrawing,
+          styles: EDITORIAL_MAP_STYLES,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: true,
+        }}
       >
         {area && area.length >= 3 ? <Polygon paths={area} options={POLYGON_OPTIONS} /> : null}
         {draftPath.length > 0 ? (
           <Polyline
             path={draftPath}
             options={{
-              strokeColor: '#2563eb',
+              strokeColor: '#7a6845',
               strokeWeight: 2,
               clickable: false,
             }}
           />
         ) : null}
 
-        {properties.map((property) => (
-          <Marker
-            key={property.id}
-            position={{ lat: Number(property.latitude), lng: Number(property.longitude) }}
-            onClick={() => setSelectedId(property.id)}
-          />
-        ))}
+        {properties.map((property) => {
+          const isHot = highlightedId === property.id || selectedId === property.id;
+          return (
+            <Marker
+              key={property.id}
+              position={{ lat: Number(property.latitude), lng: Number(property.longitude) }}
+              zIndex={isHot ? 999 : 1}
+              label={{
+                text: shortPriceLabel(property.price),
+                color: isHot ? '#111110' : '#faf6ee',
+                fontSize: '11px',
+                fontWeight: '700',
+              }}
+              icon={{
+                path: 'M -24 -12 H 24 A 12 12 0 0 1 24 12 H -24 A 12 12 0 0 1 -24 -12 Z',
+                fillColor: isHot ? '#beaf87' : '#111110',
+                fillOpacity: 1,
+                strokeColor: isHot ? '#111110' : '#beaf87',
+                strokeWeight: 1.5,
+                scale: isHot ? 1.1 : 1,
+              }}
+              onClick={() => {
+                setSelectedId(property.id);
+                onSelectProperty?.(property.id);
+              }}
+            />
+          );
+        })}
+
         {selected && (
           <InfoWindow
             position={{ lat: Number(selected.latitude), lng: Number(selected.longitude) }}
-            onCloseClick={() => setSelectedId(null)}
+            onCloseClick={() => {
+              setSelectedId(null);
+              onSelectProperty?.(null);
+            }}
           >
             <div className="map-info-card">
               {selected.coverPhotoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={resolveImageUrl(selected.coverPhotoUrl, 320)} alt="" />
               ) : null}
-              <h3>{propertyTypeLabel(selected.type)}</h3>
-              <p>{formatPrice(selected.price)}</p>
+              <p className="map-info-price">
+                {formatListingPrice(selected.price, selected.operationType)}
+              </p>
+              <h3>{selected.title?.trim() || propertyTypeLabel(selected.type)}</h3>
+              <p className="map-info-meta">
+                {[
+                  selected.surfaceM2 ? formatSurface(selected.surfaceM2) : null,
+                  selected.bedrooms !== null ? `${selected.bedrooms} hab.` : null,
+                  selected.bathrooms !== null ? `${selected.bathrooms} baños` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <Link href={buildPropertyPath(selected)} className="map-info-cta">
+                Ver propiedad →
+              </Link>
             </div>
           </InfoWindow>
         )}

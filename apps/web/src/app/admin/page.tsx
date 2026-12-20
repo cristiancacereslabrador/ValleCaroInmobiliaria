@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AdminGuard } from '../../components/AdminGuard';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -15,6 +15,7 @@ import {
   propertyTypeLabel,
 } from '../../lib/format';
 import { buildPropertyPath } from '../../lib/propertyUrl';
+import { useAppUi } from '../../components/AppUiProvider';
 
 export default function AdminDashboardPage() {
   return (
@@ -24,7 +25,14 @@ export default function AdminDashboardPage() {
   );
 }
 
+function statusPillClass(status: ListingStatus): string {
+  if (status === ListingStatus.PUBLISHED) return 'status-pill is-published';
+  if (status === ListingStatus.PAUSED) return 'status-pill is-paused';
+  return 'status-pill is-draft';
+}
+
 function AdminDashboard() {
+  const { showToast } = useAppUi();
   const [properties, setProperties] = useState<Property[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,12 +57,23 @@ function AdminDashboard() {
     void reload();
   }, []);
 
+  const metrics = useMemo(() => {
+    const published = properties.filter((p) => p.listingStatus === ListingStatus.PUBLISHED).length;
+    const paused = properties.filter((p) => p.listingStatus !== ListingStatus.PUBLISHED).length;
+    const totalViews = properties.reduce((acc, p) => acc + (p.viewCount ?? 0), 0);
+    const totalWa = properties.reduce((acc, p) => acc + (p.whatsappClickCount ?? 0), 0);
+    return { published, paused, totalViews, totalWa };
+  }, [properties]);
+
   async function handleStatus(id: string, listingStatus: ListingStatus) {
     setPendingId(id);
     setError(null);
     try {
       const updated = await updatePropertyStatus(id, listingStatus);
       setProperties((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      showToast(
+        listingStatus === ListingStatus.PUBLISHED ? 'Propiedad publicada.' : 'Propiedad pausada.',
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo actualizar el estado.');
     } finally {
@@ -70,6 +89,7 @@ function AdminDashboard() {
       await deleteProperty(toDelete.id);
       setProperties((prev) => prev.filter((item) => item.id !== toDelete.id));
       setToDelete(null);
+      showToast('Propiedad eliminada.');
     } catch (err) {
       setDeleteError(err instanceof ApiError ? err.message : 'No se pudo eliminar la propiedad.');
     } finally {
@@ -84,16 +104,46 @@ function AdminDashboard() {
   return (
     <main className="page">
       <div className="page-header">
-        <h1>Mis propiedades</h1>
-        <Link href="/admin/propiedades/nueva" className="btn">
+        <div>
+          <p className="eyebrow" style={{ marginBottom: '0.2rem' }}>
+            Gestión de cartera
+          </p>
+          <h1>Mis propiedades</h1>
+        </div>
+        <Link href="/admin/propiedades/nueva" className="btn btn-obsidian">
           + Nueva propiedad
         </Link>
       </div>
 
+      {!isLoading && properties.length > 0 && (
+        <div className="admin-kpi-grid" aria-label="Resumen de cartera">
+          <div className="admin-kpi-card">
+            <p className="admin-kpi-label">Publicadas</p>
+            <p className="admin-kpi-value">{metrics.published}</p>
+          </div>
+          <div className="admin-kpi-card">
+            <p className="admin-kpi-label">Pausadas / Borrador</p>
+            <p className="admin-kpi-value">{metrics.paused}</p>
+          </div>
+          <div className="admin-kpi-card">
+            <p className="admin-kpi-label">Visitas a fichas</p>
+            <p className="admin-kpi-value">{metrics.totalViews}</p>
+          </div>
+          <div className="admin-kpi-card">
+            <p className="admin-kpi-label">Clics WhatsApp</p>
+            <p className="admin-kpi-value">{metrics.totalWa}</p>
+          </div>
+        </div>
+      )}
+
       {error && <div className="alert alert-error">{error}</div>}
 
       {isLoading ? (
-        <p className="spinner-text">Cargando propiedades…</p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div className="skeleton" style={{ height: '76px' }} />
+          <div className="skeleton" style={{ height: '76px' }} />
+          <div className="skeleton" style={{ height: '76px' }} />
+        </div>
       ) : properties.length === 0 ? (
         <div className="empty-state">Todavía no hay propiedades. Crea la primera.</div>
       ) : (
@@ -124,7 +174,11 @@ function AdminDashboard() {
                     <td data-label="Tipo">{propertyTypeLabel(property.type)}</td>
                     <td data-label="Operación">{operationTypeLabel(property.operationType)}</td>
                     <td data-label="Precio">{formatPrice(property.price)}</td>
-                    <td data-label="Estado">{listingStatusLabel(property.listingStatus)}</td>
+                    <td data-label="Estado">
+                      <span className={statusPillClass(property.listingStatus)}>
+                        {listingStatusLabel(property.listingStatus)}
+                      </span>
+                    </td>
                     <td data-label="Interés" className="admin-cell-metrics">
                       <span title="Visitas a la ficha">{views} vistas</span>
                       {' · '}

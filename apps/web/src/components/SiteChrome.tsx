@@ -15,6 +15,10 @@ import { WhatsAppCta } from './WhatsAppCta';
 import { SocialLinks } from './SocialLinks';
 import { BrandMark } from './BrandMark';
 import { BottomNav, type BottomSheetAction } from './BottomNav';
+import { AppUiProvider, useAppUi } from './AppUiProvider';
+import { SavedListsDrawer } from './SavedListsDrawer';
+import { CompareBarAndModal } from './CompareBarAndModal';
+import { IconBookmark, IconWhatsApp } from './Icons';
 
 function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
@@ -22,23 +26,19 @@ function isAdminPath(pathname: string): boolean {
 
 function contrastOn(hex: string): string {
   const raw = hex.replace('#', '').trim();
-  if (raw.length !== 3 && raw.length !== 6) return '#121212';
+  if (raw.length !== 3 && raw.length !== 6) return '#111110';
   const full = raw.length === 3 ? raw.split('').map((char) => char + char).join('') : raw;
   const r = parseInt(full.slice(0, 2), 16);
   const g = parseInt(full.slice(2, 4), 16);
   const b = parseInt(full.slice(4, 6), 16);
   const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-  return yiq < 150 ? '#f7efe0' : '#121212';
+  return yiq < 150 ? '#faf6ee' : '#111110';
 }
 
 export function SiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
-  const router = useRouter();
   const [settings, setSettings] = useState<BrokerSettings | null>(null);
   const [user, setUser] = useState<BrokerUser | null>(null);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
-  const [headerSolid, setHeaderSolid] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,21 +65,6 @@ export function SiteChrome({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   useEffect(() => {
-    setNavOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (pathname !== '/') {
-      setHeaderSolid(false);
-      return;
-    }
-    const onScroll = () => setHeaderSolid(window.scrollY > 20);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!settings) return;
     const root = document.documentElement;
     if (settings.primaryColor) {
@@ -91,6 +76,61 @@ export function SiteChrome({ children }: { children: ReactNode }) {
     }
   }, [settings]);
 
+  const businessName = settings?.businessName?.trim() || FALLBACK_PORTAL_NAME;
+  const whatsapp = settings?.whatsapp?.trim() || '';
+
+  return (
+    <AppUiProvider whatsappDigits={whatsapp} businessName={businessName}>
+      <SiteChromeInner
+        settings={settings}
+        user={user}
+        onClearUser={() => setUser(null)}
+        businessName={businessName}
+        whatsapp={whatsapp}
+      >
+        {children}
+      </SiteChromeInner>
+    </AppUiProvider>
+  );
+}
+
+function SiteChromeInner({
+  children,
+  settings,
+  user,
+  onClearUser,
+  businessName,
+  whatsapp,
+}: {
+  children: ReactNode;
+  settings: BrokerSettings | null;
+  user: BrokerUser | null;
+  onClearUser: () => void;
+  businessName: string;
+  whatsapp: string;
+}) {
+  const pathname = usePathname() ?? '/';
+  const router = useRouter();
+  const { savedLists, openListsDrawer } = useAppUi();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [headerSolid, setHeaderSolid] = useState(false);
+
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (pathname !== '/') {
+      setHeaderSolid(false);
+      return;
+    }
+    const onScroll = () => setHeaderSolid(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [pathname]);
+
   async function handleLogout() {
     setIsLoggingOut(true);
     try {
@@ -101,15 +141,13 @@ export function SiteChrome({ children }: { children: ReactNode }) {
         return;
       }
     }
-    setUser(null);
+    onClearUser();
     router.push('/');
     router.refresh();
     setIsLoggingOut(false);
   }
 
-  const businessName = settings?.businessName?.trim() || FALLBACK_PORTAL_NAME;
   const showAdminHeader = isAdminPath(pathname) && pathname !== '/admin/login';
-  const whatsapp = settings?.whatsapp?.trim() || '';
   const isPropertyDetail = /^\/(properties|propiedad)\/[^/]+$/.test(pathname);
   const showWhatsAppFab = Boolean(whatsapp) && !showAdminHeader && !isPropertyDetail;
   const isHome = pathname === '/';
@@ -121,6 +159,11 @@ export function SiteChrome({ children }: { children: ReactNode }) {
         : `Hola, me interesa una propiedad de ${businessName}.`;
 
   const publicMoreActions: BottomSheetAction[] = [
+    {
+      label: savedLists.length > 0 ? `Mis listas guardadas (${savedLists.length})` : 'Mis listas guardadas',
+      icon: 'list',
+      onClick: openListsDrawer,
+    },
     { label: 'Nosotros', icon: 'about', href: '/nosotros' },
     ...(whatsapp
       ? [
@@ -157,12 +200,27 @@ export function SiteChrome({ children }: { children: ReactNode }) {
             ) : (
               <BrandMark className="brand-mark" />
             )}
-            <span>Panel · {businessName}</span>
+            <span className="brand-stack">
+              <span>{businessName}</span>
+              <span className="brand-sub">Panel del asesor</span>
+            </span>
           </Link>
           <nav>
-            <Link href="/admin">Mis propiedades</Link>
-            <Link href="/admin/leads">Solicitudes</Link>
-            <Link href="/admin/ajustes">Ajustes</Link>
+            <Link href="/admin" className={pathname === '/admin' ? 'is-active' : undefined}>
+              Mis propiedades
+            </Link>
+            <Link
+              href="/admin/leads"
+              className={pathname.startsWith('/admin/leads') ? 'is-active' : undefined}
+            >
+              Solicitudes
+            </Link>
+            <Link
+              href="/admin/ajustes"
+              className={pathname.startsWith('/admin/ajustes') ? 'is-active' : undefined}
+            >
+              Ajustes
+            </Link>
             <Link href="/" className="btn btn-secondary">
               Ver sitio
             </Link>
@@ -189,8 +247,24 @@ export function SiteChrome({ children }: { children: ReactNode }) {
             ) : (
               <BrandMark className="brand-mark" />
             )}
-            <span>{businessName}</span>
+            <span className="brand-stack">
+              <span>{businessName}</span>
+              <span className="brand-sub">Bienes Raíces · Táchira</span>
+            </span>
           </Link>
+
+          <button
+            type="button"
+            className="header-saved-btn mobile-header-saved"
+            aria-label="Mis listas guardadas"
+            onClick={openListsDrawer}
+          >
+            <IconBookmark size={18} />
+            {savedLists.length > 0 && (
+              <span className="header-saved-badge">{savedLists.length}</span>
+            )}
+          </button>
+
           <button
             type="button"
             className="nav-toggle"
@@ -208,7 +282,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
               Quiero vender
             </Link>
             <Link href="/valuation" className={pathname.startsWith('/valuation') ? 'is-active' : undefined}>
-              Solicitar avalúo
+              Avalúo
             </Link>
             <Link href="/nosotros" className={pathname.startsWith('/nosotros') ? 'is-active' : undefined}>
               Nosotros
@@ -216,26 +290,42 @@ export function SiteChrome({ children }: { children: ReactNode }) {
             <Link href="/contacto" className={pathname.startsWith('/contacto') ? 'is-active' : undefined}>
               Contacto
             </Link>
-            {user && (
-              <Link href="/admin" className="btn btn-secondary">
-                Panel
-              </Link>
-            )}
-            {whatsapp && (
-              <WhatsAppCta
-                className="btn"
-                digits={whatsapp}
-                message={`Hola, escribo a ${businessName}.`}
+            <div className="header-actions">
+              <button
+                type="button"
+                className="header-saved-btn"
+                aria-label="Mis listas guardadas"
+                title="Mis listas guardadas"
+                onClick={openListsDrawer}
               >
-                Hablar con un asesor
-              </WhatsAppCta>
-            )}
+                <IconBookmark size={17} />
+                {savedLists.length > 0 && (
+                  <span className="header-saved-badge">{savedLists.length}</span>
+                )}
+              </button>
+              {user && (
+                <Link href="/admin" className="btn btn-secondary">
+                  Panel
+                </Link>
+              )}
+              {whatsapp && (
+                <WhatsAppCta
+                  className="btn"
+                  digits={whatsapp}
+                  message={`Hola, escribo a ${businessName}.`}
+                >
+                  Hablar con un asesor
+                </WhatsAppCta>
+              )}
+            </div>
           </nav>
         </header>
       )}
 
       {children}
 
+      {!showAdminHeader && <SavedListsDrawer />}
+      {!showAdminHeader && <CompareBarAndModal />}
       {!showAdminHeader && <PwaInstallBanner />}
 
       {!showAdminHeader && (
@@ -269,13 +359,15 @@ export function SiteChrome({ children }: { children: ReactNode }) {
               )}
               {whatsapp && (
                 <p>
-                  <a href={buildWhatsAppLink(whatsapp, `Hola, escribo a ${businessName}.`)}>WhatsApp</a>
+                  <a href={buildWhatsAppLink(whatsapp, `Hola, escribo a ${businessName}.`)}>
+                    WhatsApp directo
+                  </a>
                 </p>
               )}
               {settings?.businessHours && <p>{settings.businessHours}</p>}
             </div>
             <div>
-              <p className="footer-label">Sitio</p>
+              <p className="footer-label">Navegación</p>
               <p>
                 <Link href="/">Catálogo</Link>
               </p>
@@ -293,7 +385,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
               </p>
             </div>
             <div>
-              <p className="footer-label">Propiedades</p>
+              <p className="footer-label">Categorías en Táchira</p>
               <p>
                 <Link href="/inmuebles/apartamentos-en-venta-san-cristobal">Apartamentos en venta</Link>
               </p>
@@ -345,12 +437,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
 
       {showWhatsAppFab && (
         <WhatsAppCta className="whatsapp-fab" digits={whatsapp} message={fabMessage}>
-          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"
-            />
-          </svg>
+          <IconWhatsApp size={26} />
           <span className="visually-hidden">WhatsApp</span>
         </WhatsAppCta>
       )}
