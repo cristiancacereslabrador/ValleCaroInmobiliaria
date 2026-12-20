@@ -24,6 +24,26 @@ function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
 }
 
+const DEVELOPER_WHATSAPP_HREF = 'https://wa.me/584247411959';
+
+function DeveloperCredit() {
+  return (
+    <div className="developer-credit">
+      <span>Desarrollado por: Cristian Cáceres</span>
+      <a
+        href={DEVELOPER_WHATSAPP_HREF}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="developer-credit-whatsapp"
+        aria-label="Contactar a Cristian Cáceres por WhatsApp"
+        title="WhatsApp: +584247411959"
+      >
+        <IconWhatsApp size={13} />
+      </a>
+    </div>
+  );
+}
+
 function contrastOn(hex: string): string {
   const raw = hex.replace('#', '').trim();
   if (raw.length !== 3 && raw.length !== 6) return '#111110';
@@ -328,7 +348,11 @@ function SiteChromeInner({
       {!showAdminHeader && <CompareBarAndModal />}
       {!showAdminHeader && <PwaInstallBanner />}
 
-      {!showAdminHeader && (
+      {showAdminHeader ? (
+        <footer className="site-footer-admin">
+          <DeveloperCredit />
+        </footer>
+      ) : (
         <footer className="site-footer">
           <div className="site-footer-inner">
             <div>
@@ -406,6 +430,9 @@ function SiteChromeInner({
           <p className="site-footer-legal">
             {settings?.footerLegal || FALLBACK_PORTAL_LEGAL}
           </p>
+          <div className="site-footer-credit">
+            <DeveloperCredit />
+          </div>
         </footer>
       )}
 

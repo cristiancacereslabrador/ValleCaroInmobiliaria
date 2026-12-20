@@ -4,23 +4,7 @@ export interface Testimonial {
   place?: string;
 }
 
-export const DEFAULT_TESTIMONIALS: Testimonial[] = [
-  {
-    quote: 'Liseth nos acompañó en la compra de la quinta. Clara con planta eléctrica, tanque de agua y papeles.',
-    author: 'Familia M.',
-    place: 'Pirineos, San Cristóbal',
-  },
-  {
-    quote: 'Alquilamos el local en menos de dos semanas. Respuesta por WhatsApp el mismo día.',
-    author: 'Comerciante R.',
-    place: 'Centro',
-  },
-  {
-    quote: 'Vendimos el apartamento con fotos reales y visitas organizadas. Sin rodeos.',
-    author: 'Ana G.',
-    place: 'La Concordia',
-  },
-];
+export const DEFAULT_TESTIMONIALS: Testimonial[] = [];
 
 export function parseTestimonials(raw: string | null | undefined): Testimonial[] {
   if (!raw?.trim()) return [];

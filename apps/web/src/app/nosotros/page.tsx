@@ -7,7 +7,7 @@ import type { BrokerSettings } from '../../lib/api/types';
 import { resolveMediaUrl } from '../../lib/config';
 import { buildWhatsAppLink } from '../../lib/format';
 import { FALLBACK_ABOUT_TEXT, FALLBACK_PORTAL_NAME } from '../../lib/branding';
-import { DEFAULT_TESTIMONIALS, parseTestimonials } from '../../lib/testimonials';
+import { parseTestimonials } from '../../lib/testimonials';
 import { SocialLinks } from '../../components/SocialLinks';
 import { IconWhatsApp } from '../../components/Icons';
 
@@ -44,8 +44,7 @@ export default function AboutPage() {
 
   const name = settings?.businessName?.trim() || FALLBACK_PORTAL_NAME;
   const whatsapp = settings?.whatsapp?.trim() || '';
-  const testimonials = parseTestimonials(settings?.testimonials);
-  const quotes = testimonials.length > 0 ? testimonials : DEFAULT_TESTIMONIALS;
+  const quotes = parseTestimonials(settings?.testimonials);
 
   return (
     <main className="page page-editorial">

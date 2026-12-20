@@ -22,7 +22,7 @@ import { SaveSearchAlertForm } from './SaveSearchAlertForm';
 import { SAN_CRISTOBAL_CENTER, SAN_CRISTOBAL_ZOOM } from '../lib/geo';
 import { resolveImageUrl } from '../lib/config';
 import { HOME_FAQS, SEO_LANDINGS } from '../lib/seoLandings';
-import { DEFAULT_TESTIMONIALS, parseTestimonials } from '../lib/testimonials';
+import { parseTestimonials } from '../lib/testimonials';
 import { useAppUi } from './AppUiProvider';
 import {
   IconArrowRight,
@@ -248,8 +248,7 @@ export function CatalogClient({
     initialProperties.find((item) => item.coverPhotoUrl)?.coverPhotoUrl ??
     properties.find((item) => item.coverPhotoUrl)?.coverPhotoUrl;
 
-  const parsedQuotes = parseTestimonials(settings?.testimonials);
-  const quotes = parsedQuotes.length > 0 ? parsedQuotes : DEFAULT_TESTIMONIALS;
+  const quotes = parseTestimonials(settings?.testimonials);
 
   function scrollToCatalog() {
     resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });

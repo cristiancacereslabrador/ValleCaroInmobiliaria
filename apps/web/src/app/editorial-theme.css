@@ -1278,27 +1278,37 @@ h2 em,
   box-shadow: var(--shadow-subtle);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-}
-
-.testimonial-card::before {
-  content: '“';
-  font-family: var(--font-serif);
-  font-size: 3.4rem;
-  line-height: 0.7;
-  color: var(--color-primary);
-  display: block;
-  margin-bottom: 0.5rem;
+  justify-content: flex-start;
+  gap: 1rem;
 }
 
 .testimonial-card p {
-  margin: 0 0 1rem;
+  margin: 0;
   font-size: 0.96rem;
   line-height: 1.6;
   color: var(--color-text);
 }
 
+.testimonial-card p::before {
+  content: '“';
+  color: var(--color-primary);
+  font-family: var(--font-serif);
+  font-size: 1.25em;
+  line-height: 0;
+  margin-right: 0.12rem;
+}
+
+.testimonial-card p::after {
+  content: '”';
+  color: var(--color-primary);
+  font-family: var(--font-serif);
+  font-size: 1.25em;
+  line-height: 0;
+  margin-left: 0.12rem;
+}
+
 .testimonial-card footer {
+  margin-top: auto;
   padding-top: 0.75rem;
   border-top: 1px solid var(--color-border);
   font-size: 0.84rem;
@@ -2667,6 +2677,19 @@ h2 em,
   max-width: 1220px;
   padding-top: 1.75rem;
   border-top: 1px solid rgba(250, 246, 238, 0.1);
+}
+
+.site-footer-credit {
+  max-width: 1220px;
+  border-top-color: rgba(250, 246, 238, 0.1);
+}
+
+.site-footer-admin {
+  max-width: 1220px;
+}
+
+.site-footer .developer-credit {
+  color: rgba(244, 241, 234, 0.72);
 }
 
 /* Banner PWA oscuro y compacto */
