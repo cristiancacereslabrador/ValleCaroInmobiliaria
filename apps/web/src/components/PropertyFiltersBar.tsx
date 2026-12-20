@@ -161,13 +161,13 @@ export function PropertyFiltersBar({ filters, onChange, onSearchAction }: Proper
           </div>
 
           <div className="field">
-            <label htmlFor="filter-max-price">Presupuesto máx. (USD)</label>
+            <label htmlFor="filter-max-price">Presupuesto máx.</label>
             <input
               id="filter-max-price"
               type="number"
               min={0}
               inputMode="numeric"
-              placeholder="Cualquier precio"
+              placeholder="Cualquier precio (USD)"
               value={filters.maxPrice ?? ''}
               onChange={(event) =>
                 onChange({

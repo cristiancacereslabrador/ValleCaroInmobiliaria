@@ -29,10 +29,10 @@
   --color-warn: #8a5a10;
   --color-warn-bg: #fbf4e4;
 
-  --radius: 16px;
-  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-sm: 8px;
   --radius-control: 10px;
-  --radius-pill: 999px;
+  --radius-pill: 10px;
   --control-height: 2.75rem;
 
   --shadow-card: 0 2px 10px rgba(17, 17, 16, 0.04), 0 14px 34px rgba(17, 17, 16, 0.06);
@@ -178,10 +178,10 @@ h2 em,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.35rem;
+  height: 2.35rem;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-control);
   border: 1px solid rgba(17, 17, 16, 0.1);
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
@@ -366,7 +366,7 @@ h2 em,
   justify-content: center;
   width: 2.55rem;
   height: 2.55rem;
-  border-radius: 50%;
+  border-radius: var(--radius-control);
   border: 1px solid var(--color-border-strong);
   background: transparent;
   color: var(--color-text);
@@ -389,12 +389,12 @@ h2 em,
 
 .header-saved-badge {
   position: absolute;
-  top: -3px;
-  right: -3px;
+  top: -4px;
+  right: -4px;
   min-width: 1.15rem;
   height: 1.15rem;
   padding: 0 0.25rem;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--color-primary);
   color: #111110;
   font-size: 0.68rem;
@@ -497,7 +497,7 @@ h2 em,
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   border: 1px solid rgba(255, 255, 255, 0.65);
-  border-radius: 22px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-float);
   color: var(--color-text);
   text-align: left;
@@ -520,7 +520,7 @@ h2 em,
   min-height: 2.2rem;
   padding: 0 1.25rem;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-muted);
   font-size: 0.84rem;
@@ -558,7 +558,7 @@ h2 em,
   min-height: 2.8rem;
   background: #fff;
   border: 1px solid rgba(17, 17, 16, 0.12);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   padding: 0 0.85rem;
   font-size: 0.88rem;
 }
@@ -723,6 +723,7 @@ h2 em,
   padding: 0 0.85rem;
   font-size: 0.8rem;
   border: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 
@@ -830,7 +831,7 @@ h2 em,
   align-items: center;
   gap: 0.3rem;
   padding: 0.3rem 0.65rem;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
   font-size: 0.68rem;
@@ -876,7 +877,7 @@ h2 em,
   height: 2.35rem;
   min-height: 2.35rem;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-control);
   border: 1px solid rgba(17, 17, 16, 0.08);
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
@@ -945,8 +946,8 @@ h2 em,
   font-weight: 600;
   color: var(--color-accent);
   background: var(--color-accent-soft);
-  padding: 0.18rem 0.55rem;
-  border-radius: var(--radius-pill);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
 }
 
@@ -1014,7 +1015,7 @@ h2 em,
   align-items: center;
   gap: 0.28rem;
   padding: 0.22rem 0.6rem;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-text-muted);
   font-size: 0.73rem;
@@ -1142,7 +1143,7 @@ h2 em,
 .discovery-card-icon {
   width: 2.3rem;
   height: 2.3rem;
-  border-radius: 50%;
+  border-radius: var(--radius-control);
   background: var(--color-accent-soft);
   color: var(--color-accent);
   display: inline-flex;
@@ -1349,7 +1350,7 @@ h2 em,
   display: grid;
   gap: 0.6rem;
   margin-bottom: 2rem;
-  border-radius: 20px;
+  border-radius: var(--radius);
   overflow: hidden;
   box-shadow: var(--shadow-card);
   background: #141311;
@@ -1586,7 +1587,7 @@ h2 em,
   top: 5.5rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 20px;
+  border-radius: var(--radius);
   padding: 1.6rem;
   box-shadow: var(--shadow-card);
 }
@@ -1826,8 +1827,8 @@ h2 em,
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 2.1rem;
-  border-radius: 999px;
+  height: 2.15rem;
+  border-radius: var(--radius-control);
   background: var(--color-obsidian);
   color: #faf6ee !important;
   font-size: 0.78rem;
@@ -1847,7 +1848,7 @@ h2 em,
 
 .editorial-aside-card {
   padding: 2rem;
-  border-radius: 20px;
+  border-radius: var(--radius);
   background: linear-gradient(155deg, #171614 0%, #0f0e0d 100%);
   color: #faf6ee;
   border-top: 3px solid var(--color-primary);
@@ -1916,11 +1917,16 @@ h2 em,
 .seo-landing-banner {
   padding: 2.25rem 2rem;
   margin-bottom: 2rem;
-  border-radius: 22px;
+  border-radius: var(--radius);
   background: linear-gradient(135deg, #171614 0%, #100f0d 100%);
   color: #faf6ee;
   border-top: 3px solid var(--color-primary);
   box-shadow: var(--shadow-card);
+}
+
+.seo-category-pill,
+.seo-zone-chip {
+  border-radius: var(--radius-control);
 }
 
 .seo-landing-banner .breadcrumb,
@@ -2083,8 +2089,8 @@ h2 em,
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  padding: 0.65rem 0.85rem 0.65rem 1.15rem;
-  border-radius: var(--radius-pill);
+  padding: 0.65rem 0.85rem 0.65rem 1.05rem;
+  border-radius: var(--radius);
   background: var(--color-obsidian);
   color: #faf6ee;
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.34);
@@ -2101,9 +2107,9 @@ h2 em,
 .compare-tray-thumb {
   width: 2.2rem;
   height: 2.2rem;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   overflow: hidden;
-  border: 2px solid var(--color-primary);
+  border: 1.5px solid var(--color-primary);
   background: #2b2926;
   flex-shrink: 0;
 }
@@ -2147,7 +2153,7 @@ h2 em,
   max-height: 90vh;
   overflow-y: auto;
   background: var(--color-surface);
-  border-radius: 22px;
+  border-radius: var(--radius);
   padding: 1.5rem;
   box-shadow: 0 32px 80px rgba(0, 0, 0, 0.35);
   display: flex;
@@ -2327,7 +2333,7 @@ h2 em,
   text-align: center;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 22px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
 
@@ -2580,7 +2586,7 @@ h2 em,
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-top: 3px solid var(--color-primary);
-  border-radius: 22px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
 
@@ -2669,7 +2675,7 @@ h2 em,
   backdrop-filter: blur(16px);
   color: #faf6ee;
   border: 1px solid rgba(190, 175, 135, 0.35);
-  border-radius: 18px;
+  border-radius: var(--radius);
 }
 
 .pwa-banner p {
@@ -2779,7 +2785,7 @@ h2 em,
 
   .filters-bar {
     padding: 0.85rem;
-    border-radius: 18px;
+    border-radius: var(--radius);
     gap: 0.65rem;
   }
 
